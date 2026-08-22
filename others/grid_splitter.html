@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Image Grid Splitter — 5×4</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: #1a1a2e;
+            color: #eee;
+            padding: 24px;
+            min-height: 100vh;
+        }
+
+        h2 { font-size: 20px; margin-bottom: 14px; color: #f0c060; }
+
+        .controls {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+        }
+
+        .trim-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 18px;
+            flex-wrap: wrap;
+        }
+
+        label { font-size: 13px; color: #bbb; }
+
+        input[type=range] { accent-color: #f0c060; cursor: pointer; }
+
+        #toleranceVal {
+            min-width: 28px;
+            display: inline-block;
+            color: #f0c060;
+            font-weight: 600;
+        }
+
+        button {
+            padding: 10px 22px;
+            border: none;
+            border-radius: 7px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: opacity 0.15s;
+        }
+
+        button:hover:not(:disabled) { opacity: 0.85; }
+
+        #btnLoad  { background: #4f8ef7; color: #fff; }
+        #btnSave  { background: #2ecc71; color: #fff; }
+        #btnSave:disabled { background: #444; color: #888; cursor: not-allowed; }
+
+        #status { font-size: 13px; color: #aaa; line-height: 1.6; }
+
+        #tileCount {
+            display: none;
+            font-size: 52px;
+            font-weight: 800;
+            color: #f0c060;
+            letter-spacing: 2px;
+            margin-bottom: 6px;
+            line-height: 1;
+        }
+        #tileCountSub {
+            font-size: 14px;
+            color: #aaa;
+            margin-bottom: 18px;
+        }
+
+        #fileInput { display: none; }
+
+        /* preview of trimmed image */
+        #previewWrap {
+            margin-bottom: 16px;
+        }
+        #previewWrap canvas {
+            max-width: 100%;
+            max-height: 180px;
+            border: 1px solid #555;
+            border-radius: 4px;
+            display: block;
+        }
+        #previewLabel { font-size: 11px; color: #777; margin-top: 3px; }
+
+        /* grid container – 4 equal columns */
+        #grid {
+            display: grid;
+            grid-template-columns: repeat(4, auto);
+            gap: 6px;
+        }
+
+        .tile-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+        }
+
+        .tile-wrapper canvas {
+            display: block;
+            border: 1px solid #444;
+            border-radius: 3px;
+            max-width: 100%;
+        }
+
+        .tile-label { font-size: 11px; color: #888; }
+    </style>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"
+            integrity="sha512-XMVd28F1oH/O71fzwBnV7HucLxVwtxf26XV8P4wPk26EDxuGZ91N8bsOttmnomcCD3CS5ZMRL50H0GgOHvegtg=="
+            crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+</head>
+
+<body>
+
+  <!-- SharePoint / script-blocked fallback. Hidden immediately by first script. -->
+  <div id="sp-blocker" style="position:fixed;inset:0;z-index:99999;background:#fff8ee;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:40px;text-align:center;">
+    <div style="font-size:110px;line-height:1;filter:grayscale(0.2)">&#128683;</div>
+    <div style="font-size:22px;font-weight:800;color:#3a2f2a;max-width:520px;line-height:1.55">
+      Diese Seite l&#228;uft nicht auf SharePoint.
+      <div style="font-size:15px;font-weight:400;color:rgba(58,47,42,.65);margin-top:10px">
+        Bitte die Datei herunterladen und <strong>lokal im Browser</strong> &#246;ffnen.
+      </div>
+    </div>
+    <a id="sp-dl-link" href="" download style="display:inline-flex;align-items:center;gap:10px;padding:16px 32px;background:#f28c28;color:#fff;border-radius:999px;font-size:17px;font-weight:700;text-decoration:none;box-shadow:0 8px 24px rgba(242,140,40,0.32);">&#11015;&#65039; Datei herunterladen</a>
+    <noscript><p style="color:rgba(58,47,42,.5);font-size:13px">JavaScript ist deaktiviert &#8212; bitte lokal im Browser &#246;ffnen.</p></noscript>
+  </div>
+  <script>
+    // Hide SharePoint blocker immediately when scripts run
+    (function(){
+      var blk = document.getElementById("sp-blocker");
+      if (!blk) return;
+      var onSP = location.hostname.includes("sharepoint") || location.href.includes("sharepoint");
+      if (onSP) {
+        // Running on SharePoint — keep blocker visible, update download link
+        var dlLink = document.getElementById("sp-dl-link");
+        if (dlLink) dlLink.href = location.href;
+      } else {
+        blk.style.display = "none";
+      }
+    })();
+  </script>
+
+    <h2>🖼️ Image Grid Splitter — auto-detect tiles</h2>
+
+    <div class="controls">
+        <button id="btnLoad" onclick="document.getElementById('fileInput').click()">📂 Load Image</button>
+        <input type="file" id="fileInput" accept="image/*">
+        <button id="btnSave" disabled onclick="saveAll()">💾 Save ZIP</button>
+    </div>
+
+    <!-- Trim tolerance slider -->
+    <div class="trim-row">
+        <label>White-trim tolerance:
+            <input type="range" id="tolerance" min="0" max="60" value="20"
+                   oninput="document.getElementById('toleranceVal').textContent=this.value; reTrim();">
+            <span id="toleranceVal">20</span>
+        </label>
+        <span id="status">No image loaded yet.</span>
+    </div>
+
+    <!-- Big tile count display -->
+    <div id="tileCount"></div>
+    <div id="tileCountSub"></div>
+
+    <!-- Trimmed image preview -->
+    <div id="previewWrap" style="display:none">
+        <canvas id="previewCanvas"></canvas>
+        <div id="previewLabel"></div>
+    </div>
+
+    <div id="grid"></div>
+
+    <script>
+        let tiles    = [];
+        let srcImage = null;   // original loaded Image object
+
+        // ── File picker ──────────────────────────────────────────────────────────
+        document.getElementById('fileInput').addEventListener('change', function (e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = ev => {
+                const img = new Image();
+                img.onload = () => { srcImage = img; reTrim(); };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        // ── Called whenever tolerance changes or new image loaded ─────────────────
+        function reTrim() {
+            if (!srcImage) return;
+            const tol = parseInt(document.getElementById('tolerance').value, 10);
+
+            // 1. Draw full image to offscreen canvas to read pixels
+            const offscreen = document.createElement('canvas');
+            offscreen.width  = srcImage.width;
+            offscreen.height = srcImage.height;
+            const octx = offscreen.getContext('2d');
+            octx.drawImage(srcImage, 0, 0);
+
+            const px = octx.getImageData(0, 0, offscreen.width, offscreen.height).data;
+            const W  = offscreen.width;
+            const H  = offscreen.height;
+
+            // Returns true if the pixel at (x,y) is "white" within tolerance
+            function isWhite(x, y) {
+                const i = (y * W + x) * 4;
+                return px[i] >= 255 - tol && px[i+1] >= 255 - tol && px[i+2] >= 255 - tol;
+            }
+
+            // Scan each edge inward until a non-white pixel appears
+            let top = 0;
+            outer_top: for (let y = 0; y < H; y++)
+                for (let x = 0; x < W; x++)
+                    if (!isWhite(x, y)) { top = y; break outer_top; }
+
+            let bottom = H - 1;
+            outer_bot: for (let y = H - 1; y >= 0; y--)
+                for (let x = 0; x < W; x++)
+                    if (!isWhite(x, y)) { bottom = y; break outer_bot; }
+
+            let left = 0;
+            outer_left: for (let x = 0; x < W; x++)
+                for (let y = 0; y < H; y++)
+                    if (!isWhite(x, y)) { left = x; break outer_left; }
+
+            let right = W - 1;
+            outer_right: for (let x = W - 1; x >= 0; x--)
+                for (let y = 0; y < H; y++)
+                    if (!isWhite(x, y)) { right = x; break outer_right; }
+
+            const cropW = right  - left + 1;
+            const cropH = bottom - top  + 1;
+
+            // 2. Draw trimmed region into preview canvas
+            const prev = document.getElementById('previewCanvas');
+            prev.width  = cropW;
+            prev.height = cropH;
+            prev.getContext('2d').drawImage(srcImage,
+                left, top, cropW, cropH,
+                0, 0,     cropW, cropH);
+
+            document.getElementById('previewWrap').style.display = 'block';
+            document.getElementById('previewLabel').textContent =
+                `Trimmed: ${srcImage.width}×${srcImage.height} → ${cropW}×${cropH}  ` +
+                `(removed: top ${top}px, bottom ${H-1-bottom}px, left ${left}px, right ${W-1-right}px)`;
+
+            // 3. Split trimmed image into grid
+            splitCanvas(prev, cropW, cropH);
+        }
+
+        // ── Detect non-white content bands (rows or columns) ─────────────────────
+        // Returns [{start, end}, ...] for runs of non-white lines
+        function detectBands(px, W, H, tol, axis) {
+            // axis='row': scan each y, check all x; axis='col': scan each x, check all y
+            const count = (axis === 'row') ? H : W;
+            const isWhite = new Array(count).fill(true);
+
+            if (axis === 'row') {
+                for (let y = 0; y < H; y++) {
+                    for (let x = 0; x < W; x++) {
+                        const i = (y * W + x) * 4;
+                        if (px[i] < 255 - tol || px[i+1] < 255 - tol || px[i+2] < 255 - tol) {
+                            isWhite[y] = false; break;
+                        }
+                    }
+                }
+            } else {
+                for (let x = 0; x < W; x++) {
+                    for (let y = 0; y < H; y++) {
+                        const i = (y * W + x) * 4;
+                        if (px[i] < 255 - tol || px[i+1] < 255 - tol || px[i+2] < 255 - tol) {
+                            isWhite[x] = false; break;
+                        }
+                    }
+                }
+            }
+
+            const bands = [];
+            let inBand = false, start = 0;
+            for (let k = 0; k <= count; k++) {
+                const white = (k === count) || isWhite[k];
+                if (!inBand && !white) { inBand = true; start = k; }
+                else if (inBand && white) { inBand = false; bands.push({ start, end: k - 1 }); }
+            }
+            return bands;
+        }
+
+        // ── Split by detected white-grid lines ────────────────────────────────────
+        function splitCanvas(srcCanvas, W, H) {
+            const tol = parseInt(document.getElementById('tolerance').value, 10);
+            const ctx  = srcCanvas.getContext('2d');
+            const px   = ctx.getImageData(0, 0, W, H).data;
+
+            const rowBands = detectBands(px, W, H, tol, 'row');
+            const colBands = detectBands(px, W, H, tol, 'col');
+
+            tiles = [];
+            const grid = document.getElementById('grid');
+            grid.innerHTML = '';
+
+            if (rowBands.length === 0 || colBands.length === 0) {
+                document.getElementById('status').textContent =
+                    '⚠️ No content bands found — try lowering the tolerance.';
+                return;
+            }
+
+            for (let r = 0; r < rowBands.length; r++) {
+                for (let c = 0; c < colBands.length; c++) {
+                    const rb = rowBands[r];
+                    const cb = colBands[c];
+                    const tileW = cb.end - cb.start + 1;
+                    const tileH = rb.end - rb.start + 1;
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width  = tileW;
+                    canvas.height = tileH;
+
+                    canvas.getContext('2d').drawImage(srcCanvas,
+                        cb.start, rb.start, tileW, tileH,
+                        0, 0, tileW, tileH);
+
+                    const label = document.createElement('div');
+                    label.className   = 'tile-label';
+                    label.textContent = `s${r + 1}_c${c + 1}`;
+
+                    const wrapper = document.createElement('div');
+                    wrapper.className = 'tile-wrapper';
+                    wrapper.appendChild(canvas);
+                    wrapper.appendChild(label);
+                    grid.appendChild(wrapper);
+
+                    tiles.push({ canvas, row: r + 1, col: c + 1 });
+                }
+            }
+
+            // Update grid template to actual column count
+            grid.style.gridTemplateColumns = `repeat(${colBands.length}, auto)`;
+
+            const r = rowBands.length, c = colBands.length;
+            document.getElementById('tileCount').textContent = `${r} × ${c}`;
+            document.getElementById('tileCount').style.display = 'block';
+            document.getElementById('tileCountSub').textContent =
+                `${r} rows × ${c} cols = ${tiles.length} tiles detected`;
+            document.getElementById('status').textContent = '';
+            document.getElementById('btnSave').disabled = false;
+        }
+
+        // ── Save as ZIP ───────────────────────────────────────────────────────────
+        async function saveAll() {
+            const btn = document.getElementById('btnSave');
+            btn.disabled = true;
+            btn.textContent = '⏳ Packing…';
+
+            const zip = new JSZip();
+            for (const tile of tiles) {
+                const base64   = tile.canvas.toDataURL('image/png').split(',')[1];
+                const filename = `img_s${tile.row}_c${tile.col}.png`;
+                zip.file(filename, base64, { base64: true });
+            }
+
+            const blob = await zip.generateAsync({ type: 'blob' });
+            const a = document.createElement('a');
+            a.href     = URL.createObjectURL(blob);
+            a.download = 'grid_tiles.zip';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(a.href);
+
+            btn.disabled    = false;
+            btn.textContent = '💾 Save ZIP';
+        }
+    </script>
+</body>
+</html>
