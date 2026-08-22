@@ -1,0 +1,775 @@
+<!-- =================================================
+     Auto-Bewegung live vermessen — CarMotionLab
+     Version: 1.3  |  Created: 2026-06-13
+     Changed: 2026-06-13 — Initial version, converted from React component
+     Changed: 2026-06-13 — v1.1: Car emoji flipped (scaleX -1) so hood faces right, exhaust on left
+     Changed: 2026-06-13 — v1.2: Exhaust smoke repositioned to actual exhaust pipe height (bottom 84px, size 1.4rem)
+     Changed: 2026-06-13 — v1.3: Y-axis zoom on all 3 charts (left strip drag: up=zoom in, down=zoom out)
+     ================================================= -->
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Auto-Bewegung live vermessen 🚗📈 v1.3</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #020617 0%, #0f172a 50%, #1e1b4b 100%);
+      padding: 20px;
+      color: #f1f5f9;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    .container {
+      max-width: 1152px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* ── Header ─────────────────────────────────── */
+    .header {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    @media (min-width: 768px) {
+      .header { flex-direction: row; align-items: flex-end; justify-content: space-between; }
+    }
+
+    .badge {
+      display: inline-flex;
+      border-radius: 999px;
+      background: rgba(34,211,238,.10);
+      border: 1px solid rgba(165,243,252,.20);
+      padding: 4px 12px;
+      font-size: 12px;
+      color: #a5f3fc;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      font-size: clamp(1.75rem, 4vw, 2.25rem);
+      font-weight: 700;
+      letter-spacing: -.025em;
+      line-height: 1.2;
+    }
+
+    .subtitle {
+      color: #cbd5e1;
+      margin-top: 8px;
+      max-width: 672px;
+      font-size: .9rem;
+      line-height: 1.6;
+    }
+
+    /* ── Buttons ─────────────────────────────────── */
+    .btn-group { display: flex; gap: 8px; flex-shrink: 0; }
+
+    .btn {
+      border-radius: 14px;
+      padding: 9px 18px;
+      cursor: pointer;
+      font-size: .875rem;
+      font-family: inherit;
+      transition: background .15s, opacity .15s;
+      white-space: nowrap;
+    }
+
+    .btn-secondary {
+      background: rgba(255,255,255,.10);
+      border: 1px solid rgba(255,255,255,.12);
+      color: #f1f5f9;
+    }
+    .btn-secondary:hover { background: rgba(255,255,255,.16); }
+
+    .btn-primary {
+      background: #22d3ee;
+      border: none;
+      color: #0f172a;
+      font-weight: 600;
+    }
+    .btn-primary:hover { background: #67e8f9; }
+    .btn-primary:disabled { background: #334155; color: #94a3b8; cursor: not-allowed; }
+
+    /* ── Stat cards ──────────────────────────────── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    @media (min-width: 640px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (min-width: 900px) {
+      .stats-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+
+    .stat-card {
+      border-radius: 16px;
+      background: rgba(255,255,255,.08);
+      border: 1px solid rgba(255,255,255,.10);
+      padding: 16px 20px;
+      box-shadow: 0 4px 20px rgba(0,0,0,.30);
+    }
+
+    .stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: #94a3b8;
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-size: 1.6rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ── Track ───────────────────────────────────── */
+    .track-card {
+      border-radius: 24px;
+      background: rgba(255,255,255,.07);
+      border: 1px solid rgba(255,255,255,.10);
+      padding: 20px;
+      box-shadow: 0 8px 40px rgba(0,0,0,.40);
+    }
+
+    .track {
+      position: relative;
+      height: 224px;
+      overflow: hidden;
+      border-radius: 20px;
+      background: linear-gradient(to bottom, #bae6fd 0%, #d1fae5 100%);
+      border: 1px solid rgba(255,255,255,.20);
+      user-select: none;
+      touch-action: none;
+    }
+
+    .road {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 80px;
+      background: #1e293b;
+    }
+
+    .center-line {
+      position: absolute;
+      bottom: 64px; left: 0; right: 0;
+      height: 4px;
+      background: #fde047;
+    }
+
+    .dashes {
+      position: absolute;
+      bottom: 30px;
+      left: 0; right: 0;
+      display: flex;
+      justify-content: space-around;
+      opacity: .75;
+    }
+
+    .dash {
+      width: 52px; height: 8px;
+      background: white;
+      border-radius: 4px;
+    }
+
+    .hint-label {
+      position: absolute;
+      left: 16px; top: 16px;
+      border-radius: 14px;
+      background: rgba(255,255,255,.82);
+      color: #1e293b;
+      padding: 7px 13px;
+      font-size: .85rem;
+      box-shadow: 0 2px 8px rgba(0,0,0,.12);
+      pointer-events: none;
+    }
+
+    #car {
+      position: absolute;
+      bottom: 78px;
+      left: 0;
+      font-size: 4rem;
+      line-height: 1;
+      cursor: grab;
+      transition: font-size .12s;
+      will-change: transform;
+    }
+    #car:active { cursor: grabbing; }
+    #car.dragging { font-size: 4.4rem; }
+
+    #wind {
+      position: absolute;
+      bottom: 84px;
+      left: 0;
+      font-size: 1.4rem;
+      opacity: .7;
+      display: none;
+      pointer-events: none;
+      will-change: transform;
+    }
+
+    .track-footer {
+      margin-top: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: .875rem;
+      color: #cbd5e1;
+    }
+    .track-footer .formula {
+      color: #94a3b8;
+      font-style: italic;
+    }
+
+    /* ── Charts ──────────────────────────────────── */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+    @media (min-width: 900px) {
+      .charts-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    .chart-card {
+      border-radius: 16px;
+      background: #ffffff;
+      box-shadow: 0 1px 6px rgba(0,0,0,.08);
+      border: 1px solid #e2e8f0;
+      padding: 16px;
+      color: #1e293b;
+    }
+
+    .chart-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .chart-title { font-weight: 600; color: #1e293b; font-size: .9375rem; }
+    .chart-desc  { font-size: 11px; color: #64748b; margin-top: 2px; }
+
+    .chart-value-box { text-align: right; }
+    .chart-value {
+      font-size: 1.25rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .chart-unit { font-size: 11px; color: #64748b; }
+
+    .chart-svg {
+      width: 100%;
+      height: 160px;
+      border-radius: 10px;
+      display: block;
+    }
+
+    /* ── Info section ────────────────────────────── */
+    .info-card {
+      border-radius: 24px;
+      background: rgba(15,23,42,.80);
+      border: 1px solid rgba(255,255,255,.10);
+      padding: 20px;
+      box-shadow: 0 4px 20px rgba(0,0,0,.30);
+    }
+
+    .info-card h2 { font-weight: 600; margin-bottom: 14px; font-size: 1rem; }
+
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      font-size: .875rem;
+      color: #cbd5e1;
+    }
+    @media (min-width: 768px) {
+      .info-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    .info-item {
+      border-radius: 14px;
+      background: rgba(255,255,255,.05);
+      padding: 14px;
+      line-height: 1.5;
+    }
+    .info-item-title { font-weight: 600; margin-bottom: 5px; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <div class="header">
+    <div>
+      <div class="badge">Motion Lab · Drag → Measure → Plot</div>
+      <h1>Auto-Bewegung live vermessen 🚗📈</h1>
+      <p class="subtitle">
+        Zieh das Auto horizontal. Die App nimmt Position auf und berechnet daraus
+        Geschwindigkeit und Beschleunigung per Differenzenquotient.
+      </p>
+    </div>
+    <div class="btn-group">
+      <button class="btn btn-secondary" id="resetBtn">Reset</button>
+      <button class="btn btn-primary"   id="csvBtn" disabled>CSV exportieren</button>
+    </div>
+  </div>
+
+  <!-- Stat cards -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-label">Zeit</div>
+      <div class="stat-value" id="statTime">0.00 s</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Position</div>
+      <div class="stat-value" id="statX" style="color:#a5f3fc">0.0 px</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Geschwindigkeit</div>
+      <div class="stat-value" id="statV" style="color:#a7f3d0">0.0 px/s</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Beschleunigung</div>
+      <div class="stat-value" id="statA" style="color:#fed7aa">0.0 px/s²</div>
+    </div>
+  </div>
+
+  <!-- Track -->
+  <div class="track-card">
+    <div class="track" id="track">
+      <div class="road"></div>
+      <div class="center-line"></div>
+      <div class="dashes" id="dashes"></div>
+      <div class="hint-label">Auto anfassen und ziehen</div>
+      <div id="wind">💨</div>
+      <div id="car">🚗</div>
+    </div>
+    <div class="track-footer">
+      <div>Samples: <strong id="sampleCount">0</strong></div>
+      <div class="formula">Berechnung: v = Δx/Δt &nbsp;·&nbsp; a = Δv/Δt</div>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="charts-grid">
+
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Position x(t)</div>
+          <div class="chart-desc">Wo befindet sich das Auto?</div>
+        </div>
+        <div class="chart-value-box">
+          <div class="chart-value" id="chartValX" style="color:#0891b2">–</div>
+          <div class="chart-unit">px</div>
+        </div>
+      </div>
+      <svg id="svgX" class="chart-svg" viewBox="0 0 680 170" preserveAspectRatio="none">
+        <defs>
+          <pattern id="grid-x" width="34" height="34" patternUnits="userSpaceOnUse">
+            <path d="M 34 0 L 0 0 0 34" fill="none" stroke="#e2e8f0" stroke-width="1"/>
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="#f8fafc" rx="10" ry="10"/>
+        <rect width="100%" height="100%" fill="url(#grid-x)" rx="10" ry="10"/>
+        <!-- Y-zoom strip: drag up = zoom in, drag down = zoom out -->
+        <g style="cursor:ns-resize">
+          <rect id="zoomZoneX" x="0" y="0" width="22" height="170" fill="rgba(148,163,184,0.07)" style="pointer-events:all"/>
+          <line x1="11" y1="18" x2="11" y2="152" stroke="#94a3b8" stroke-width="1.5" opacity="0.5" pointer-events="none"/>
+          <polygon points="11,8 6.5,19 15.5,19" fill="#94a3b8" opacity="0.6" pointer-events="none"/>
+          <polygon points="11,162 6.5,151 15.5,151" fill="#94a3b8" opacity="0.6" pointer-events="none"/>
+        </g>
+        <text id="zoomLblX" x="11" y="85" text-anchor="middle" dominant-baseline="middle"
+              fill="#64748b" font-size="9" font-family="system-ui,sans-serif" pointer-events="none">1×</text>
+        <line id="zeroX" x1="18" x2="662" y1="85" y2="85"
+              stroke="#94a3b8" stroke-dasharray="5 5" display="none"/>
+        <path id="pathX" fill="none" stroke="#0891b2" stroke-width="3"
+              stroke-linecap="round" stroke-linejoin="round"/>
+        <text id="emptyX" x="50%" y="52%" text-anchor="middle" dominant-baseline="middle"
+              fill="#94a3b8" font-size="14" font-family="system-ui,sans-serif">
+          Auto bewegen, dann entsteht die Kurve
+        </text>
+      </svg>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Geschwindigkeit v(t)</div>
+          <div class="chart-desc">Wie schnell ändert sich die Position?</div>
+        </div>
+        <div class="chart-value-box">
+          <div class="chart-value" id="chartValV" style="color:#059669">–</div>
+          <div class="chart-unit">px/s</div>
+        </div>
+      </div>
+      <svg id="svgV" class="chart-svg" viewBox="0 0 680 170" preserveAspectRatio="none">
+        <defs>
+          <pattern id="grid-v" width="34" height="34" patternUnits="userSpaceOnUse">
+            <path d="M 34 0 L 0 0 0 34" fill="none" stroke="#e2e8f0" stroke-width="1"/>
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="#f8fafc" rx="10" ry="10"/>
+        <rect width="100%" height="100%" fill="url(#grid-v)" rx="10" ry="10"/>
+        <g style="cursor:ns-resize">
+          <rect id="zoomZoneV" x="0" y="0" width="22" height="170" fill="rgba(148,163,184,0.07)" style="pointer-events:all"/>
+          <line x1="11" y1="18" x2="11" y2="152" stroke="#94a3b8" stroke-width="1.5" opacity="0.5" pointer-events="none"/>
+          <polygon points="11,8 6.5,19 15.5,19" fill="#94a3b8" opacity="0.6" pointer-events="none"/>
+          <polygon points="11,162 6.5,151 15.5,151" fill="#94a3b8" opacity="0.6" pointer-events="none"/>
+        </g>
+        <text id="zoomLblV" x="11" y="85" text-anchor="middle" dominant-baseline="middle"
+              fill="#64748b" font-size="9" font-family="system-ui,sans-serif" pointer-events="none">1×</text>
+        <line id="zeroV" x1="18" x2="662" y1="85" y2="85"
+              stroke="#94a3b8" stroke-dasharray="5 5" display="none"/>
+        <path id="pathV" fill="none" stroke="#059669" stroke-width="3"
+              stroke-linecap="round" stroke-linejoin="round"/>
+        <text id="emptyV" x="50%" y="52%" text-anchor="middle" dominant-baseline="middle"
+              fill="#94a3b8" font-size="14" font-family="system-ui,sans-serif">
+          Auto bewegen, dann entsteht die Kurve
+        </text>
+      </svg>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Beschleunigung a(t)</div>
+          <div class="chart-desc">Wie schnell ändert sich die Geschwindigkeit?</div>
+        </div>
+        <div class="chart-value-box">
+          <div class="chart-value" id="chartValA" style="color:#ea580c">–</div>
+          <div class="chart-unit">px/s²</div>
+        </div>
+      </div>
+      <svg id="svgA" class="chart-svg" viewBox="0 0 680 170" preserveAspectRatio="none">
+        <defs>
+          <pattern id="grid-a" width="34" height="34" patternUnits="userSpaceOnUse">
+            <path d="M 34 0 L 0 0 0 34" fill="none" stroke="#e2e8f0" stroke-width="1"/>
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="#f8fafc" rx="10" ry="10"/>
+        <rect width="100%" height="100%" fill="url(#grid-a)" rx="10" ry="10"/>
+        <g style="cursor:ns-resize">
+          <rect id="zoomZoneA" x="0" y="0" width="22" height="170" fill="rgba(148,163,184,0.07)" style="pointer-events:all"/>
+          <line x1="11" y1="18" x2="11" y2="152" stroke="#94a3b8" stroke-width="1.5" opacity="0.5" pointer-events="none"/>
+          <polygon points="11,8 6.5,19 15.5,19" fill="#94a3b8" opacity="0.6" pointer-events="none"/>
+          <polygon points="11,162 6.5,151 15.5,151" fill="#94a3b8" opacity="0.6" pointer-events="none"/>
+        </g>
+        <text id="zoomLblA" x="11" y="85" text-anchor="middle" dominant-baseline="middle"
+              fill="#64748b" font-size="9" font-family="system-ui,sans-serif" pointer-events="none">1×</text>
+        <line id="zeroA" x1="18" x2="662" y1="85" y2="85"
+              stroke="#94a3b8" stroke-dasharray="5 5" display="none"/>
+        <path id="pathA" fill="none" stroke="#ea580c" stroke-width="3"
+              stroke-linecap="round" stroke-linejoin="round"/>
+        <text id="emptyA" x="50%" y="52%" text-anchor="middle" dominant-baseline="middle"
+              fill="#94a3b8" font-size="14" font-family="system-ui,sans-serif">
+          Auto bewegen, dann entsteht die Kurve
+        </text>
+      </svg>
+    </div>
+
+  </div>
+
+  <!-- Info -->
+  <div class="info-card">
+    <h2>Messlogik</h2>
+    <div class="info-grid">
+      <div class="info-item">
+        <div class="info-item-title" style="color:#a5f3fc">1 · Position</div>
+        <div>Direkt aus der horizontalen Auto-Position auf der Strecke.</div>
+      </div>
+      <div class="info-item">
+        <div class="info-item-title" style="color:#a7f3d0">2 · Geschwindigkeit</div>
+        <div>Aus zwei Messpunkten: Änderung der Position pro Zeit.</div>
+      </div>
+      <div class="info-item">
+        <div class="info-item-title" style="color:#fed7aa">3 · Beschleunigung</div>
+        <div>Aus zwei Geschwindigkeiten: Änderung der Geschwindigkeit pro Zeit.</div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /container -->
+
+<script>
+  // ── DOM refs ──────────────────────────────────────────────────────────────
+  const trackEl     = document.getElementById('track');
+  const carEl       = document.getElementById('car');
+  const windEl      = document.getElementById('wind');
+  const resetBtn    = document.getElementById('resetBtn');
+  const csvBtn      = document.getElementById('csvBtn');
+  const dashesEl    = document.getElementById('dashes');
+
+  // Build road dashes
+  for (let i = 0; i < 12; i++) {
+    const d = document.createElement('div');
+    d.className = 'dash';
+    dashesEl.appendChild(d);
+  }
+
+  // ── State ─────────────────────────────────────────────────────────────────
+  let samples    = [];
+  let isDragging = false;
+  let dragOffset = 0;
+  let startTime  = null;
+  let lastSample = null;
+  let carX       = 40;
+
+  // Y-axis zoom scale per chart (1 = auto-fit, >1 = zoom in, <1 = zoom out)
+  const yScales = { X: 1, V: 1, A: 1 };
+
+  const CAR_WIDTH = 72;
+  const MIN_X     = 16;
+
+  function maxX() {
+    return Math.max(MIN_X + 1, trackEl.getBoundingClientRect().width - CAR_WIDTH - 16);
+  }
+
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function fmt(v, d = 1)    { return Number.isFinite(v) ? v.toFixed(d) : '\u2013'; }
+
+  // ── Render helpers ────────────────────────────────────────────────────────
+  function applyCarPos() {
+    carEl.style.transform  = `translateX(${carX}px) scaleX(-1)`;
+    windEl.style.transform = `translateX(${Math.max(0, carX - 34)}px)`;
+  }
+
+  function updateStats() {
+    const s = samples.length ? samples[samples.length - 1] : { t: 0, x: carX, v: 0, a: 0 };
+    document.getElementById('statTime').textContent = fmt(s.t, 2) + ' s';
+    document.getElementById('statX').textContent    = fmt(s.x)    + ' px';
+    document.getElementById('statV').textContent    = fmt(s.v)    + ' px/s';
+    document.getElementById('statA').textContent    = fmt(s.a)    + ' px/s\u00B2';
+    document.getElementById('sampleCount').textContent = samples.length;
+
+    document.getElementById('chartValX').textContent = samples.length ? fmt(s.x) : '\u2013';
+    document.getElementById('chartValV').textContent = samples.length ? fmt(s.v) : '\u2013';
+    document.getElementById('chartValA').textContent = samples.length ? fmt(s.a) : '\u2013';
+
+    csvBtn.disabled = samples.length === 0;
+  }
+
+  // ── Chart path builders ───────────────────────────────────────────────────
+  function buildPath(key, yScale, width, height, pad) {
+    pad = pad || 18;
+    if (samples.length < 2) return '';
+
+    const xs = samples.map(d => d.t);
+    const ys = samples.map(d => d[key]).filter(Number.isFinite);
+    if (ys.length < 2) return '';
+
+    const minXv = Math.min(...xs), maxXv = Math.max(...xs);
+    const rawMin = Math.min(...ys), rawMax = Math.max(...ys);
+
+    // Zoom: scale around the center of the data range
+    const center    = (rawMin + rawMax) / 2;
+    let   halfRange = Math.max(1e-9, (rawMax - rawMin) / 2) / yScale;
+    const minY = center - halfRange;
+    const maxY = center + halfRange;
+
+    const rangeX = Math.max(1e-9, maxXv - minXv);
+    const sx = t => pad + ((t - minXv) / rangeX) * (width  - 2 * pad);
+    const sy = v => height - pad - ((v - minY) / (maxY - minY)) * (height - 2 * pad);
+
+    return samples
+      .filter(d => Number.isFinite(d[key]))
+      .map((d, i) => `${i === 0 ? 'M' : 'L'} ${sx(d.t).toFixed(2)} ${sy(d[key]).toFixed(2)}`)
+      .join(' ');
+  }
+
+  function calcZeroY(key, yScale, height, pad) {
+    pad = pad || 18;
+    const ys = samples.map(d => d[key]).filter(Number.isFinite);
+    if (!ys.length) return null;
+    const rawMin = Math.min(...ys), rawMax = Math.max(...ys);
+    const center    = (rawMin + rawMax) / 2;
+    let   halfRange = Math.max(1e-9, (rawMax - rawMin) / 2) / yScale;
+    const minY = center - halfRange;
+    const maxY = center + halfRange;
+    if (minY > 0 || maxY < 0) return null;
+    return height - pad - ((0 - minY) / (maxY - minY)) * (height - 2 * pad);
+  }
+
+  function updateCharts() {
+    const charts = [
+      { id: 'X', key: 'x' },
+      { id: 'V', key: 'v' },
+      { id: 'A', key: 'a' },
+    ];
+
+    for (const c of charts) {
+      const pathEl  = document.getElementById('path'    + c.id);
+      const zeroEl  = document.getElementById('zero'    + c.id);
+      const emptyEl = document.getElementById('empty'   + c.id);
+      const lblEl   = document.getElementById('zoomLbl' + c.id);
+      const ys      = yScales[c.id];
+
+      const p = buildPath(c.key, ys, 680, 170);
+      const z = calcZeroY(c.key, ys, 170);
+
+      if (p) {
+        pathEl.setAttribute('d', p);
+        emptyEl.setAttribute('display', 'none');
+      } else {
+        pathEl.setAttribute('d', '');
+        emptyEl.removeAttribute('display');
+      }
+
+      if (z !== null) {
+        zeroEl.setAttribute('y1', z.toFixed(2));
+        zeroEl.setAttribute('y2', z.toFixed(2));
+        zeroEl.removeAttribute('display');
+      } else {
+        zeroEl.setAttribute('display', 'none');
+      }
+
+      // Zoom label
+      const s = ys;
+      lblEl.textContent = (s >= 10 ? s.toFixed(0) : s >= 1 ? s.toFixed(1) : s.toFixed(2)) + '×';
+    }
+  }
+
+  // ── Sampling ──────────────────────────────────────────────────────────────
+  function addSample(nextX) {
+    const now = performance.now();
+    if (startTime === null) startTime = now;
+
+    const t    = (now - startTime) / 1000;
+    const prev = lastSample;
+    let v = 0, a = 0;
+
+    if (prev) {
+      const dt = Math.max(1e-3, t - prev.t);
+      v = (nextX - prev.x) / dt;
+      a = (v - prev.v) / dt;
+    }
+
+    const sample = { t, x: nextX, v, a };
+    lastSample = sample;
+
+    samples.push(sample);
+    if (samples.length > 220) samples = samples.slice(-220);
+
+    updateStats();
+    updateCharts();
+  }
+
+  // ── Pointer events ────────────────────────────────────────────────────────
+  carEl.addEventListener('pointerdown', (event) => {
+    const rect = trackEl.getBoundingClientRect();
+    dragOffset = event.clientX - rect.left - carX;
+    isDragging = true;
+    carEl.setPointerCapture(event.pointerId);
+    carEl.classList.add('dragging');
+    windEl.style.display = 'block';
+
+    if (startTime === null || samples.length === 0) {
+      startTime  = performance.now();
+      lastSample = { t: 0, x: carX, v: 0, a: 0 };
+      samples    = [lastSample];
+      updateStats();
+    }
+  });
+
+  trackEl.addEventListener('pointermove', (event) => {
+    if (!isDragging) return;
+    const rect = trackEl.getBoundingClientRect();
+    const nextX = clamp(event.clientX - rect.left - dragOffset, MIN_X, maxX());
+    carX = nextX;
+    applyCarPos();
+    addSample(nextX);
+  });
+
+  function stopDrag(event) {
+    if (!isDragging) return;
+    isDragging = false;
+    carEl.classList.remove('dragging');
+    windEl.style.display = 'none';
+    try { carEl.releasePointerCapture(event.pointerId); } catch (_) {}
+  }
+  trackEl.addEventListener('pointerup',     stopDrag);
+  trackEl.addEventListener('pointercancel', stopDrag);
+
+  // ── Y-axis zoom (left strip drag per chart) ─────────────────────────────
+  let zoomDrag = null; // { id, startY, startScale }
+
+  function initZoomZone(chartId) {
+    const zone = document.getElementById('zoomZone' + chartId);
+    if (!zone) return;
+
+    zone.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      zone.setPointerCapture(e.pointerId);
+      zoomDrag = { id: chartId, startY: e.clientY, startScale: yScales[chartId] };
+    });
+
+    zone.addEventListener('pointermove', (e) => {
+      if (!zoomDrag || zoomDrag.id !== chartId) return;
+      const delta = e.clientY - zoomDrag.startY;       // negative = drag up = zoom in
+      yScales[chartId] = clamp(
+        zoomDrag.startScale * Math.exp(-delta / 80),
+        0.05, 50
+      );
+      updateCharts();
+    });
+
+    zone.addEventListener('pointerup',     () => { zoomDrag = null; });
+    zone.addEventListener('pointercancel', () => { zoomDrag = null; });
+  }
+
+  initZoomZone('X');
+  initZoomZone('V');
+  initZoomZone('A');
+
+  // ── Reset / CSV ───────────────────────────────────────────────────────────
+  function doReset() {
+    carX       = 40;
+    samples    = [];
+    isDragging = false;
+    startTime  = null;
+    lastSample = null;
+    yScales.X = yScales.V = yScales.A = 1;
+    carEl.classList.remove('dragging');
+    windEl.style.display = 'none';
+    applyCarPos();
+    updateStats();
+    updateCharts();
+  }
+
+  function downloadCsv() {
+    if (!samples.length) return;
+    const header = 'time_s,position_px,velocity_px_per_s,acceleration_px_per_s2\n';
+    const rows   = samples
+      .map(d => `${d.t.toFixed(4)},${d.x.toFixed(3)},${d.v.toFixed(3)},${d.a.toFixed(3)}`)
+      .join('\n');
+    const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8' });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href     = url;
+    a.download = 'car_motion_measurements.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  resetBtn.addEventListener('click', doReset);
+  csvBtn.addEventListener('click',   downloadCsv);
+
+  // ── Initial render ────────────────────────────────────────────────────────
+  applyCarPos();
+  updateStats();
+  updateCharts();
+</script>
+</body>
+</html>
