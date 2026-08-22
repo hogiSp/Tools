@@ -1,0 +1,272 @@
+<!--
+Tool: Network Probe Monitor
+Version: 1.4
+Date: 2026-08-04
+Changed: 2026-08-04 — Resource-Timing-Auswertung (neu/wiederverwendete Verbindung, TTFB, Protokoll),
+  Min/Max/Jitter(σ) je Ziel, Hinweis-Karte zu HTTP-Keep-Alive-Effekt, GitHub-Copilot-Ziel ergänzt.
+Date: 2026-06-07
+Purpose: Browser-based network probe monitor with fixed buttons, CSV export, Plotly zoom plot, settings export/import.
+-->
+<!doctype html>
+<html lang="de" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Network Probe Monitor v1.4 — ams OSRAM</title>
+  <script>
+    (function () {
+      var t = localStorage.getItem('networkProbe.theme') || 'light';
+      document.documentElement.setAttribute('data-theme', t);
+      document.documentElement.style.colorScheme = t;
+    })();
+    (function () {
+      var h = location.hostname.toLowerCase();
+      var isSp = h.indexOf('sharepoint.com') >= 0 || h.indexOf('sharepoint-df.com') >= 0 || h.indexOf('onedrive.live.com') >= 0;
+      if (!isSp) document.documentElement.classList.add('not-sharepoint');
+    })();
+  </script>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    :root {
+      --corp-orange:#FB4F03; --corp-orange-dark:#BD3B00; --corp-gray-dark:#373F46;
+      --bg:#F0F2F5; --surface:#FFFFFF; --surface-2:#F7F8FA; --border:#D0D5DD;
+      --text:#1A1A2E; --muted:#6F767A; --shadow:rgba(0,0,0,.12);
+      --green:#00B249; --gold:#C59E00; --red:#FF0055; --blue:#0070CF;
+    }
+    [data-theme="dark"] {
+      --bg:#373F46; --surface:#475868; --surface-2:#3F4A54; --border:#6F767A;
+      --text:#E8EAED; --muted:#B7BEC5; --shadow:rgba(0,0,0,.32);
+    }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:"Segoe UI",system-ui,sans-serif; background:var(--bg); color:var(--text); }
+    header { background:var(--corp-gray-dark); color:white; border-bottom:3px solid var(--corp-orange); padding:14px 22px; display:flex; gap:18px; align-items:center; position:sticky; top:0; z-index:5; box-shadow:0 3px 12px var(--shadow); }
+    .title { flex:1; min-width:220px; } .title h1 { margin:0; font-size:20px; } .title p { margin:3px 0 0; color:#DDE2E7; font-size:13px; }
+    main { max-width:1260px; margin:0 auto; padding:18px; }
+    .grid { display:grid; grid-template-columns:repeat(12,1fr); gap:14px; }
+    .card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:14px; box-shadow:0 2px 10px var(--shadow); }
+    .span-12 { grid-column:span 12; } .span-8 { grid-column:span 8; } .span-4 { grid-column:span 4; }
+    @media(max-width:900px){ .span-8,.span-4{grid-column:span 12;} header{flex-wrap:wrap;} }
+    button,input,select { font:inherit; }
+    button { border:1px solid var(--border); background:var(--surface); color:var(--text); border-radius:9px; padding:8px 11px; cursor:pointer; }
+    button:hover { filter:brightness(.98); } button:disabled { opacity:.55; cursor:not-allowed; }
+    .primary { background:var(--corp-orange); border-color:var(--corp-orange); color:white; font-weight:700; }
+    .primary:hover { background:var(--corp-orange-dark); } .danger { border-color:var(--red); color:var(--red); }
+    .toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:end; }
+    .field { display:grid; gap:5px; min-width:135px; } label { color:var(--muted); font-size:12px; font-weight:600; }
+    input,select { background:var(--surface-2); color:var(--text); border:1px solid var(--border); border-radius:9px; padding:8px 10px; }
+    table { width:100%; border-collapse:collapse; font-size:13px; } th,td { text-align:left; border-bottom:1px solid var(--border); padding:9px 7px; vertical-align:top; }
+    th { color:var(--muted); background:var(--surface-2); position:sticky; top:0; } .url { max-width:390px; overflow-wrap:anywhere; color:var(--muted); }
+    .pill { border-radius:99px; padding:3px 8px; font-size:12px; font-weight:700; display:inline-block; }
+    .ok { background:#EAF8EF; color:var(--green); } .warn { background:#FFF7D6; color:var(--gold); } .fail { background:#FFE8EF; color:var(--red); }
+    .muted { color:var(--muted); } .small { font-size:12px; } .notice { border-left:5px solid var(--corp-orange); background:var(--surface-2); padding:11px 13px; border-radius:10px; }
+    .kpi { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; } .kpi div { background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:10px; } .kpi strong { display:block; font-size:22px; }
+    .endpoint-row { display:grid; grid-template-columns:1.1fr 2.2fr .8fr .7fr .4fr; gap:8px; align-items:end; margin-bottom:8px; }
+    @media(max-width:760px){ .endpoint-row{grid-template-columns:1fr;} .kpi{grid-template-columns:repeat(2,1fr);} }
+    #spGuard { position:fixed; inset:0; background:#1f252b; color:#fff; z-index:9999; display:grid; place-items:center; padding:32px; text-align:center; }
+    .not-sharepoint #spGuard { display:none; } #spGuard .box { max-width:720px; background:#373F46; border:1px solid #6F767A; border-top:5px solid #FB4F03; border-radius:18px; padding:26px; }
+    #plot { width:100%; height:430px; border:1px solid var(--border); border-radius:12px; background:var(--surface-2); }
+  </style>
+</head>
+<body>
+  <div id="spGuard"><div class="box"><h1>🚫 Nicht im SharePoint-Preview ausführen</h1><p>Bitte Datei herunterladen und lokal im Browser öffnen. SharePoint blockiert aktives JavaScript/Downloads teilweise still.</p></div></div>
+  <header>
+    <svg class="logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 78" width="186" height="23"
+     aria-label="ams OSRAM">
+  <text x="16" y="71"
+    fill="#FFFFFF"
+    font-family="Futura, Century Gothic, sans-serif"
+    font-size="100" font-weight="800" letter-spacing="3.5">am</text>
+  <g fill="#FFFFFF">
+    <circle cx="193.00" cy="20.00" r="2"/><circle cx="197.40" cy="20.00" r="2"/><circle cx="201.80" cy="20.00" r="2"/><circle cx="215.00" cy="20.00" r="2"/><circle cx="219.40" cy="20.00" r="2"/><circle cx="223.80" cy="20.00" r="2"/><circle cx="228.20" cy="20.00" r="2"/><circle cx="232.60" cy="20.00" r="2"/><circle cx="237.00" cy="20.00" r="2"/><circle cx="241.40" cy="20.00" r="2"/><circle cx="245.80" cy="20.00" r="2"/>
+    <circle cx="193.00" cy="24.40" r="2"/><circle cx="197.40" cy="24.40" r="2"/><circle cx="201.80" cy="24.40" r="2"/><circle cx="215.00" cy="24.40" r="2"/><circle cx="219.40" cy="24.40" r="2"/><circle cx="223.80" cy="24.40" r="2"/><circle cx="228.20" cy="24.40" r="2"/><circle cx="232.60" cy="24.40" r="2"/><circle cx="237.00" cy="24.40" r="2"/><circle cx="241.40" cy="24.40" r="2"/><circle cx="245.80" cy="24.40" r="2"/>
+    <circle cx="193.00" cy="28.80" r="2"/><circle cx="197.40" cy="28.80" r="2"/><circle cx="201.80" cy="28.80" r="2"/><circle cx="215.00" cy="28.80" r="2"/><circle cx="219.40" cy="28.80" r="2"/><circle cx="223.80" cy="28.80" r="2"/><circle cx="228.20" cy="28.80" r="2"/><circle cx="232.60" cy="28.80" r="2"/><circle cx="237.00" cy="28.80" r="2"/><circle cx="241.40" cy="28.80" r="2"/><circle cx="245.80" cy="28.80" r="2"/>
+    <circle cx="193.00" cy="33.20" r="2"/><circle cx="197.40" cy="33.20" r="2"/><circle cx="201.80" cy="33.20" r="2"/><circle cx="215.00" cy="33.20" r="2"/><circle cx="219.40" cy="33.20" r="2"/><circle cx="223.80" cy="33.20" r="2"/><circle cx="237.00" cy="33.20" r="2"/><circle cx="241.40" cy="33.20" r="2"/><circle cx="245.80" cy="33.20" r="2"/>
+    <circle cx="193.00" cy="37.60" r="2"/><circle cx="197.40" cy="37.60" r="2"/><circle cx="201.80" cy="37.60" r="2"/><circle cx="215.00" cy="37.60" r="2"/><circle cx="219.40" cy="37.60" r="2"/><circle cx="223.80" cy="37.60" r="2"/><circle cx="237.00" cy="37.60" r="2"/><circle cx="241.40" cy="37.60" r="2"/><circle cx="245.80" cy="37.60" r="2"/>
+    <circle cx="193.00" cy="42.00" r="2"/><circle cx="197.40" cy="42.00" r="2"/><circle cx="201.80" cy="42.00" r="2"/><circle cx="215.00" cy="42.00" r="2"/><circle cx="219.40" cy="42.00" r="2"/><circle cx="223.80" cy="42.00" r="2"/><circle cx="237.00" cy="42.00" r="2"/><circle cx="241.40" cy="42.00" r="2"/><circle cx="245.80" cy="42.00" r="2"/>
+    <circle cx="193.00" cy="46.40" r="2"/><circle cx="197.40" cy="46.40" r="2"/><circle cx="201.80" cy="46.40" r="2"/><circle cx="215.00" cy="46.40" r="2"/><circle cx="219.40" cy="46.40" r="2"/><circle cx="223.80" cy="46.40" r="2"/><circle cx="237.00" cy="46.40" r="2"/><circle cx="241.40" cy="46.40" r="2"/><circle cx="245.80" cy="46.40" r="2"/>
+    <circle cx="193.00" cy="50.80" r="2"/><circle cx="197.40" cy="50.80" r="2"/><circle cx="201.80" cy="50.80" r="2"/><circle cx="215.00" cy="50.80" r="2"/><circle cx="219.40" cy="50.80" r="2"/><circle cx="223.80" cy="50.80" r="2"/><circle cx="237.00" cy="50.80" r="2"/><circle cx="241.40" cy="50.80" r="2"/><circle cx="245.80" cy="50.80" r="2"/>
+    <circle cx="193.00" cy="55.20" r="2"/><circle cx="197.40" cy="55.20" r="2"/><circle cx="201.80" cy="55.20" r="2"/><circle cx="215.00" cy="55.20" r="2"/><circle cx="219.40" cy="55.20" r="2"/><circle cx="223.80" cy="55.20" r="2"/><circle cx="237.00" cy="55.20" r="2"/><circle cx="241.40" cy="55.20" r="2"/><circle cx="245.80" cy="55.20" r="2"/>
+    <circle cx="193.00" cy="59.60" r="2"/><circle cx="197.40" cy="59.60" r="2"/><circle cx="201.80" cy="59.60" r="2"/><circle cx="206.20" cy="59.60" r="2"/><circle cx="210.60" cy="59.60" r="2"/><circle cx="215.00" cy="59.60" r="2"/><circle cx="219.40" cy="59.60" r="2"/><circle cx="223.80" cy="59.60" r="2"/><circle cx="237.00" cy="59.60" r="2"/><circle cx="241.40" cy="59.60" r="2"/><circle cx="245.80" cy="59.60" r="2"/>
+    <circle cx="193.00" cy="64.00" r="2"/><circle cx="197.40" cy="64.00" r="2"/><circle cx="201.80" cy="64.00" r="2"/><circle cx="206.20" cy="64.00" r="2"/><circle cx="210.60" cy="64.00" r="2"/><circle cx="215.00" cy="64.00" r="2"/><circle cx="219.40" cy="64.00" r="2"/><circle cx="223.80" cy="64.00" r="2"/><circle cx="237.00" cy="64.00" r="2"/><circle cx="241.40" cy="64.00" r="2"/><circle cx="245.80" cy="64.00" r="2"/>
+    <circle cx="197.40" cy="68.40" r="2"/><circle cx="201.80" cy="68.40" r="2"/><circle cx="206.20" cy="68.40" r="2"/><circle cx="210.60" cy="68.40" r="2"/><circle cx="215.00" cy="68.40" r="2"/><circle cx="219.40" cy="68.40" r="2"/><circle cx="237.00" cy="68.40" r="2"/><circle cx="241.40" cy="68.40" r="2"/><circle cx="245.80" cy="68.40" r="2"/>
+  </g>
+  <text x="308" y="71"
+    fill="#FF6A00"
+    font-family="Myriad Pro, Myriad, sans-serif"
+    font-size="77" font-weight="800" letter-spacing="-2">OSRAM</text>
+</svg>
+    <div class="title"><h1>Network Probe Monitor v1.4</h1><p>Resource-Timing (neu/wiederverwendete Verbindung), Jitter-Statistik, CSV, Plotly-Zoom, Settings-Export/Import.</p></div>
+    <button id="themeBtn" type="button">🌙 Dark</button>
+  </header>
+  <main><section class="grid">
+    <div class="card span-12 notice"><b>Realitätscheck:</b> Kein ICMP-Ping. Browser messen HTTP/HTTPS per <code>fetch()</code>. CORS kann Details verbergen; Antwortzeit/Timeout bleibt als Diagnosesignal brauchbar.</div>
+    <div class="card span-12 notice"><b>Warum wirkt jede Route/VPN-Änderung fast gleich?</b> Chrome/Edge hält TCP/TLS-Verbindungen zu einem Host nach der ersten Messung für Minuten <b>warm (Keep-Alive)</b> — spätere Messungen im selben Lauf treffen meist eine bereits offene Verbindung, egal welche Route gerade aktiv ist. Die Spalte <b>Verbindung</b> zeigt pro Messung 🆕 (neuer Handshake, aussagekräftig für Routing-Vergleiche) oder 🔄 (wiederverwendet, zeigt nur App-Latenz). Für harte Vorher/Nachher-Vergleiche bleibt ein Terminal-Tool (curl/Test-NetConnection, je Aufruf ein frischer Prozess) genauer.</div>
+    <div class="card span-8"><h2>Steuerung</h2><div class="toolbar">
+      <div class="field"><label>Intervall</label><select id="interval"><option value="5000">5 s</option><option value="10000" selected>10 s</option><option value="30000">30 s</option><option value="60000">60 s</option></select></div>
+      <div class="field"><label>Timeout</label><select id="timeout"><option value="2000">2 s</option><option value="5000" selected>5 s</option><option value="10000">10 s</option></select></div>
+      <div class="field"><label>Historie je Ziel</label><select id="historyLimit"><option value="60">60</option><option value="180" selected>180</option><option value="720">720</option></select></div>
+      <button class="primary" id="startBtn" type="button">▶ Start</button><button id="stopBtn" type="button" disabled>⏸ Stop</button><button id="runOnceBtn" type="button">↻ Einmal messen</button>
+      <button id="exportBtn" type="button">⬇ CSV</button><button id="settingsBtn" type="button">⚙ Settings-Datei</button><button id="importSettingsBtn" type="button">⬆ Settings importieren</button><button id="snapshotBtn" type="button">📦 Snapshot</button><button class="danger" id="clearBtn" type="button">🧹 Verlauf löschen</button>
+      <input id="settingsFileInput" type="file" accept="application/json,.json" style="display:none">
+    </div></div>
+    <div class="card span-4"><h2>Status</h2><div class="kpi"><div><span class="muted small">Lauf</span><strong id="runState">Stop</strong></div><div><span class="muted small">Messungen</span><strong id="sampleCount">0</strong></div><div><span class="muted small">Fehler</span><strong id="failCount">0</strong></div><div><span class="muted small">Letzter Lauf</span><strong id="lastRun">—</strong></div></div></div>
+    <div class="card span-12"><h2>Ziele</h2><div id="endpointEditor"></div><div class="toolbar"><button id="addEndpointBtn" type="button">➕ Ziel hinzufügen</button><button id="resetDefaultsBtn" type="button">↩ Defaults</button></div></div>
+    <div class="card span-12"><h2>Live-Ergebnisse</h2><div style="max-height:370px;overflow:auto;border:1px solid var(--border);border-radius:12px"><table><thead><tr><th>Ziel</th><th>URL</th><th>Status</th><th>Letzte Antwort</th><th>Verbindung</th><th>Median</th><th>Min–Max</th><th>Jitter (σ)</th><th>Fehlerquote</th><th>Letzter Fehler</th></tr></thead><tbody id="resultsBody"></tbody></table></div></div>
+    <div class="card span-12"><h2>Plotly-Verlaufsplot</h2><div id="plot"></div><p class="small muted">Drag = Zoom, Doppelklick = Reset. Hover zeigt Ziel, Zeit, Latenz, Status, Fehler und URL.</p></div>
+  </section></main>
+<script>
+(function () {
+'use strict';
+const DEFAULT_ENDPOINTS = [
+  {name:'Router', url:'http://192.168.178.1/', enabled:true, method:'no-cors'},
+  {name:'Lokaler SharePoint', url:'https://sharepoint.local/', enabled:false, method:'no-cors'},
+  {name:'Google', url:'https://www.google.com/generate_204', enabled:true, method:'no-cors'},
+  {name:'YouTube', url:'https://www.youtube.com/generate_204', enabled:true, method:'no-cors'},
+  {name:'GitHub Copilot', url:'https://api.githubcopilot.com/', enabled:false, method:'no-cors'}
+];
+const COLORS = ['#FB4F03','#0070CF','#00B249','#C59E00','#FF0055','#8A63D2','#00A3A3','#BD3B00'];
+let endpoints = loadJson('networkProbe.endpoints', DEFAULT_ENDPOINTS);
+let history = loadJson('networkProbe.history', []);
+let timer = null;
+let running = false;
+if (performance.setResourceTimingBufferSize) performance.setResourceTimingBufferSize(500);
+
+function $(id){ return document.getElementById(id); }
+function nowIso(){ return new Date().toISOString(); }
+function fmtTime(iso){ return iso ? new Date(iso).toLocaleTimeString() : '—'; }
+function clone(v){ return JSON.parse(JSON.stringify(v)); }
+function loadJson(key, fallback){ try { return JSON.parse(localStorage.getItem(key)) || clone(fallback); } catch(e) { return clone(fallback); } }
+function saveState(){ localStorage.setItem('networkProbe.endpoints', JSON.stringify(endpoints)); localStorage.setItem('networkProbe.history', JSON.stringify(history)); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch])); }
+function percentile(sorted, p){ if(!sorted.length) return null; return sorted[Math.min(sorted.length-1, Math.floor((sorted.length-1)*p))]; }
+function cacheBust(url){ return url + (url.indexOf('?') >= 0 ? '&' : '?') + '_np=' + Date.now() + Math.random().toString(16).slice(2); }
+
+function readResourceTiming(url){
+  const entry = performance.getEntriesByName(url, 'resource').pop();
+  if (!entry) return {reused:null, ttfbMs:null, protocol:''};
+  const hasDetail = entry.connectStart > 0 || entry.domainLookupStart > 0;
+  const reused = hasDetail ? (entry.connectEnd - entry.connectStart) === 0 : null;
+  const ttfbMs = hasDetail && entry.responseStart > 0 ? Math.round(entry.responseStart - entry.startTime) : null;
+  return {reused, ttfbMs, protocol: entry.nextHopProtocol || ''};
+}
+async function probe(e, timeoutMs){
+  const started = performance.now();
+  const url = cacheBust(e.url);
+  const ctrl = new AbortController();
+  const tid = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    await fetch(url, {method:'GET', mode:e.method || 'no-cors', cache:'no-store', redirect:'follow', signal:ctrl.signal});
+    clearTimeout(tid);
+    const timing = readResourceTiming(url);
+    return {target:e.name, url:e.url, ok:true, latencyMs:Math.round(performance.now()-started), error:'', ts:nowIso(), reused:timing.reused, ttfbMs:timing.ttfbMs, protocol:timing.protocol};
+  } catch(err) {
+    clearTimeout(tid);
+    const msg = err && err.name === 'AbortError' ? 'Timeout' : (err && err.message ? err.message : String(err));
+    return {target:e.name, url:e.url, ok:false, latencyMs:Math.round(performance.now()-started), error:msg, ts:nowIso(), reused:null, ttfbMs:null, protocol:''};
+  }
+}
+async function runOnce(){
+  const active = endpoints.filter(e => e.enabled && e.url.trim());
+  if (!active.length) return;
+  const results = await Promise.all(active.map(e => probe(e, Number($('timeout').value))));
+  if (performance.clearResourceTimings) performance.clearResourceTimings();
+  history.push.apply(history, results);
+  trimHistory(); saveState(); renderAll(false);
+}
+function trimHistory(){
+  const limit = Number($('historyLimit').value || 180);
+  const buckets = new Map();
+  history.slice().reverse().forEach(item => { const arr = buckets.get(item.target) || []; if(arr.length < limit) arr.push(item); buckets.set(item.target, arr); });
+  history = Array.from(buckets.values()).flat().reverse().sort((a,b) => new Date(a.ts) - new Date(b.ts));
+}
+function start(){ if(running) return; running = true; $('startBtn').disabled = true; $('stopBtn').disabled = false; $('runState').textContent = 'Run'; runOnce(); timer = setInterval(runOnce, Number($('interval').value)); }
+function stop(){ running = false; if(timer) clearInterval(timer); timer = null; $('startBtn').disabled = false; $('stopBtn').disabled = true; $('runState').textContent = 'Stop'; }
+function statsFor(name){
+  const rows = history.filter(x => x.target === name);
+  const ok = rows.filter(x => x.ok).map(x => x.latencyMs).sort((a,b)=>a-b);
+  const fail = rows.filter(x => !x.ok);
+  const min = ok.length ? ok[0] : null;
+  const max = ok.length ? ok[ok.length-1] : null;
+  const mean = ok.length ? ok.reduce((a,b)=>a+b,0)/ok.length : null;
+  const stddev = ok.length > 1 ? Math.round(Math.sqrt(ok.reduce((s,v)=>s+Math.pow(v-mean,2),0)/ok.length)) : null;
+  return {rows, last:rows[rows.length-1], median:percentile(ok,.5), p95:percentile(ok,.95), min, max, stddev, failRate:rows.length ? Math.round(fail.length*100/rows.length) : 0, lastError:fail.length ? fail[fail.length-1].error : ''};
+}
+function renderEditor(){
+  $('endpointEditor').innerHTML = endpoints.map((e,i) => `<div class="endpoint-row">
+    <div class="field"><label>Name</label><input data-idx="${i}" data-field="name" value="${esc(e.name)}"></div>
+    <div class="field"><label>URL</label><input data-idx="${i}" data-field="url" value="${esc(e.url)}"></div>
+    <div class="field"><label>Modus</label><select data-idx="${i}" data-field="method"><option value="no-cors" ${e.method !== 'cors' ? 'selected' : ''}>no-cors</option><option value="cors" ${e.method === 'cors' ? 'selected' : ''}>cors</option></select></div>
+    <div class="field"><label>Aktiv</label><select data-idx="${i}" data-field="enabled"><option value="true" ${e.enabled ? 'selected' : ''}>ja</option><option value="false" ${!e.enabled ? 'selected' : ''}>nein</option></select></div>
+    <button class="danger" type="button" data-delete="${i}">×</button>
+  </div>`).join('');
+  Array.from(document.querySelectorAll('[data-field]')).forEach(el => el.addEventListener('change', function(ev){
+    const i = Number(ev.target.dataset.idx); const f = ev.target.dataset.field;
+    endpoints[i][f] = f === 'enabled' ? ev.target.value === 'true' : ev.target.value;
+    saveState(); renderAll(false);
+  }));
+  Array.from(document.querySelectorAll('[data-delete]')).forEach(btn => btn.addEventListener('click', function(ev){ endpoints.splice(Number(ev.target.dataset.delete),1); saveState(); renderAll(true); }));
+}
+function connBadge(l){
+  if (!l || !l.ok) return '<span class="muted small">—</span>';
+  if (l.reused === true) return '<span class="small" title="wiederverwendete TCP/TLS-Verbindung — zeigt nur App-Latenz">🔄 wiederverwendet</span>';
+  if (l.reused === false) return '<span class="small" title="neuer TCP/TLS-Handshake — aussagekräftig für Routing-Vergleiche">🆕 neu' + (l.ttfbMs != null ? ' · TTFB '+l.ttfbMs+'ms' : '') + '</span>';
+  return '<span class="muted small" title="Cross-Origin-Ziel liefert kein Timing ohne Timing-Allow-Origin-Header">🔒 unbekannt</span>';
+}
+function renderResults(){
+  $('resultsBody').innerHTML = endpoints.map(e => {
+    const s = statsFor(e.name), l = s.last;
+    const cls = !e.enabled ? 'warn' : !l ? 'warn' : l.ok ? 'ok' : 'fail';
+    const txt = !e.enabled ? 'inaktiv' : !l ? 'keine Daten' : l.ok ? 'OK' : 'Fehler';
+    const minMax = (s.min == null) ? '—' : `${s.min}–${s.max} ms`;
+    const jitter = (s.stddev == null) ? '—' : `± ${s.stddev} ms`;
+    return `<tr><td><b>${esc(e.name)}</b></td><td class="url">${esc(e.url)}</td><td><span class="pill ${cls}">${txt}</span></td><td>${l ? (l.ok ? l.latencyMs+' ms' : '—') : '—'}<br><span class="small muted">${l ? fmtTime(l.ts) : ''}</span></td><td>${connBadge(l)}</td><td>${s.median == null ? '—' : s.median+' ms'}</td><td>${minMax}</td><td>${jitter}</td><td>${s.rows.length ? s.failRate+' %' : '—'}</td><td class="small muted">${esc(s.lastError || '—')}</td></tr>`;
+  }).join('');
+  $('sampleCount').textContent = history.length;
+  $('failCount').textContent = history.filter(x => !x.ok).length;
+  $('lastRun').textContent = history.length ? fmtTime(history[history.length-1].ts) : '—';
+}
+function css(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+function drawChart(){
+  const plot = $('plot');
+  if(!window.Plotly){ plot.innerHTML = '<div style="padding:18px;color:var(--red);font-weight:700">Plotly konnte nicht geladen werden. Prüfe Internet/CDN-Zugriff auf cdn.plot.ly.</div>'; return; }
+  const limit = Number($('historyLimit').value || 180);
+  const traces = endpoints.map((e,i) => {
+    const s = history.filter(x => x.target === e.name).slice(-limit);
+    return {type:'scatter', mode:'lines+markers', name:e.name, x:s.map(p=>p.ts), y:s.map(p=>p.ok?p.latencyMs:null), customdata:s.map(p=>[p.ok?'OK':'Fehler',p.error||'',p.url,p.reused===true?'wiederverwendet':(p.reused===false?'neu':'unbekannt')]), line:{color:COLORS[i%COLORS.length],width:2}, marker:{size:7}, hovertemplate:'<b>%{fullData.name}</b><br>Zeit: %{x|%H:%M:%S}<br>Antwort: %{y:.0f} ms<br>Status: %{customdata[0]}<br>Verbindung: %{customdata[3]}<br>Fehler: %{customdata[1]}<br><span style="color:#888">%{customdata[2]}</span><extra></extra>'};
+  });
+  const fails = endpoints.map((e) => {
+    const f = history.filter(x => x.target === e.name && !x.ok).slice(-limit);
+    return {type:'scatter', mode:'markers', name:e.name+' Fehler', showlegend:false, x:f.map(p=>p.ts), y:f.map(p=>p.latencyMs), customdata:f.map(p=>[p.error||'Fehler',p.url]), marker:{color:'#FF0055',size:10,symbol:'x'}, hovertemplate:'<b>%{fullData.name}</b><br>Zeit: %{x|%H:%M:%S}<br>Timeout/Fehler nach: %{y:.0f} ms<br>Fehler: %{customdata[0]}<br><span style="color:#888">%{customdata[1]}</span><extra></extra>'};
+  });
+  Plotly.react(plot, traces.concat(fails), {margin:{l:55,r:20,t:10,b:45}, paper_bgcolor:css('--surface-2'), plot_bgcolor:css('--surface-2'), font:{color:css('--text'),family:'Segoe UI'}, xaxis:{title:'Zeit',gridcolor:css('--border')}, yaxis:{title:'Antwortzeit [ms]',rangemode:'tozero',gridcolor:css('--border')}, hovermode:'closest', legend:{orientation:'h',y:-0.25}}, {responsive:true, displaylogo:false, modeBarButtonsToRemove:['lasso2d','select2d']});
+}
+function renderAll(withEditor){ if(withEditor) renderEditor(); renderResults(); drawChart(); }
+function downloadTextFile(filename, text, mime){ const blob = new Blob([text], {type:mime || 'text/plain;charset=utf-8'}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href); }
+function exportCsv(){ const h = ['timestamp','target','url','ok','latencyMs','ttfbMs','reused','protocol','error']; const lines = [h.join(',')].concat(history.map(r => h.map(k => '"' + String(r[k] == null ? '' : r[k]).replace(/"/g,'""') + '"').join(','))); downloadTextFile('network_probe_history.csv', lines.join('\n'), 'text/csv;charset=utf-8'); }
+function currentSettings(){ return {tool:'Network Probe Monitor', version:'1.4', exportedAt:nowIso(), intervalMs:Number($('interval').value), timeoutMs:Number($('timeout').value), historyLimit:Number($('historyLimit').value), endpoints:endpoints}; }
+function downloadSettings(){ downloadTextFile('network_probe_settings.json', JSON.stringify(currentSettings(), null, 2), 'application/json;charset=utf-8'); }
+function importSettingsFile(file){ const reader = new FileReader(); reader.onload = function(){ try { const s = JSON.parse(reader.result); if(!Array.isArray(s.endpoints)) throw new Error('settings.endpoints fehlt'); endpoints = s.endpoints.map(e => ({name:String(e.name||'Ziel'), url:String(e.url||''), enabled:!!e.enabled, method:e.method === 'cors' ? 'cors' : 'no-cors'})); if(s.intervalMs) $('interval').value = String(s.intervalMs); if(s.timeoutMs) $('timeout').value = String(s.timeoutMs); if(s.historyLimit) $('historyLimit').value = String(s.historyLimit); saveState(); renderAll(true); } catch(e) { alert('Settings konnten nicht geladen werden: ' + e.message); } }; reader.readAsText(file); }
+function snapshot(){ downloadSettings(); exportCsv(); }
+function clearHistory(){ if(confirm('Verlauf wirklich löschen?')) { history = []; saveState(); renderAll(false); } }
+function toggleTheme(){ const next = (document.documentElement.getAttribute('data-theme') || 'light') === 'dark' ? 'light' : 'dark'; document.documentElement.setAttribute('data-theme', next); document.documentElement.style.colorScheme = next; localStorage.setItem('networkProbe.theme', next); $('themeBtn').textContent = next === 'dark' ? '☀️ Light' : '🌙 Dark'; drawChart(); }
+function bindButtons(){
+  $('themeBtn').addEventListener('click', toggleTheme);
+  $('startBtn').addEventListener('click', start);
+  $('stopBtn').addEventListener('click', stop);
+  $('runOnceBtn').addEventListener('click', runOnce);
+  $('exportBtn').addEventListener('click', exportCsv);
+  $('settingsBtn').addEventListener('click', downloadSettings);
+  $('snapshotBtn').addEventListener('click', snapshot);
+  $('clearBtn').addEventListener('click', clearHistory);
+  $('addEndpointBtn').addEventListener('click', function(){ endpoints.push({name:'Neues Ziel', url:'https://example.com/', enabled:false, method:'no-cors'}); saveState(); renderAll(true); });
+  $('resetDefaultsBtn').addEventListener('click', function(){ endpoints = clone(DEFAULT_ENDPOINTS); saveState(); renderAll(true); });
+  $('importSettingsBtn').addEventListener('click', function(){ $('settingsFileInput').click(); });
+  $('settingsFileInput').addEventListener('change', function(ev){ if(ev.target.files && ev.target.files[0]) importSettingsFile(ev.target.files[0]); ev.target.value = ''; });
+  $('interval').addEventListener('change', function(){ if(running){ stop(); start(); } });
+  $('historyLimit').addEventListener('change', function(){ trimHistory(); saveState(); renderAll(false); });
+}
+window.addEventListener('DOMContentLoaded', function(){ $('themeBtn').textContent = (localStorage.getItem('networkProbe.theme') || 'light') === 'dark' ? '☀️ Light' : '🌙 Dark'; bindButtons(); renderAll(true); });
+})();
+</script>
+</body>
+</html>
