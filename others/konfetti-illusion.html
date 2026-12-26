@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Der Hund im Konfetti</title>
+<style>
+:root{
+  color-scheme:dark;
+  --grund:#0b0c11; --leiste:#15171f; --feld:#20232e; --rand:#343948;
+  --text:#eeeae0; --leise:#a9adba; --gold:#f2b632; --aufgold:#1a1303;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--grund);color:var(--text);
+  font:15px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;overflow:hidden}
+#buehne{position:relative;flex:1 1 0;min-height:180px;overflow:hidden}
+#buehne canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#umriss{pointer-events:none}
+#buehne.hand{touch-action:none;cursor:none}
+#fehler{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center}
+#fehler[hidden]{display:none}
+
+#leiste{flex:none;background:var(--leiste);border-top:1px solid var(--rand);padding:12px 16px 14px;
+  display:grid;gap:12px;max-height:56vh;overflow-y:auto}
+.reihe{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+.knoepfe{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;color:var(--text);background:var(--feld);border:1px solid var(--rand);border-radius:8px;
+  min-height:40px;padding:0 14px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:#5a6075}
+button[aria-pressed=true],button[aria-expanded=true]{border-color:var(--gold);color:var(--gold)}
+#pause{background:var(--gold);border-color:var(--gold);color:var(--aufgold);font-weight:650;min-width:92px}
+#pause:hover{background:#ffc94f}
+#hinweis{margin:0;color:var(--leise);flex:1 1 260px;text-wrap:pretty}
+
+fieldset{border:0;margin:0;padding:0;min-width:0;display:flex;align-items:center;gap:10px}
+legend{float:left;padding:0;color:var(--leise);width:74px;flex:none}
+.wahl{display:flex;flex-wrap:wrap;gap:6px}
+.wahl label{position:relative;display:block;cursor:pointer}
+.wahl input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.wahl span{display:flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;
+  border:1px solid var(--rand);background:var(--feld);white-space:nowrap}
+.wahl label:hover span{border-color:#5a6075}
+.wahl input:checked+span{border-color:var(--gold);color:var(--gold)}
+.muster span{padding:0 11px 0 4px;gap:9px}
+.muster canvas{width:46px;height:28px;border-radius:5px;display:block}
+input:focus-visible+span,button:focus-visible,#wort:focus-visible,input[type=range]:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#wort{font:inherit;color:var(--text);background:var(--grund);border:1px solid var(--rand);border-radius:8px;
+  min-height:36px;padding:0 10px;width:140px}
+#wort[hidden],#regler[hidden]{display:none}
+#regler{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 24px}
+#regler label{display:grid;gap:2px;color:var(--leise)}
+#regler input{width:100%;accent-color:var(--gold);height:24px;margin:0}
+@media (max-width:700px){
+  #leiste{padding:10px 12px 12px;gap:10px}
+  fieldset{display:block}
+  legend{float:none;width:auto;margin-bottom:4px}
+  .wahl{flex-wrap:nowrap;overflow-x:auto;padding:3px;margin:-3px;scrollbar-width:thin}
+  #wort{margin-top:8px}
+  #regler{grid-template-columns:1fr 1fr;gap:8px 18px}
+}
+</style>
+</head>
+<body>
+<main id="buehne">
+  <canvas id="bild" aria-label="Zufälliges Muster, in dem sich eine Figur bewegt"></canvas>
+  <canvas id="umriss" aria-hidden="true"></canvas>
+  <p id="fehler" hidden>Dieser Browser stellt kein WebGL 2 bereit. Ohne das lässt sich das Muster nicht zeichnen.</p>
+</main>
+
+<section id="leiste" aria-label="Steuerung">
+  <div class="reihe">
+    <div class="knoepfe">
+      <button id="pause" title="Leertaste">Pause</button>
+      <button id="zeigen" aria-pressed="false" title="Taste U">Umriss zeigen</button>
+      <button id="mehr" aria-expanded="false" aria-controls="regler">Regler</button>
+      <button id="voll" title="Taste F">Vollbild</button>
+    </div>
+    <p id="hinweis" aria-live="polite"></p>
+  </div>
+  <div id="regler" hidden></div>
+  <fieldset><legend>Bewegung</legend><div class="wahl" id="w-modus"></div></fieldset>
+  <fieldset><legend>Muster</legend><div class="wahl muster" id="w-muster"></div></fieldset>
+  <fieldset><legend>Figur</legend><div class="wahl" id="w-figur"></div>
+    <input id="wort" type="text" maxlength="12" value="HALLO" aria-label="Eigenes Wort" hidden></fieldset>
+</section>
+
+<script>
+'use strict';
+/* ------------------------------------------------------------------------
+   Warum im Standbild keine Kante steckt:
+   Der Hintergrund und jedes Körperteil haben je ein eigenes, voneinander
+   unabhängiges Zufallsfeld (Poisson-Verteilung, überall gleiche Dichte).
+   Ein Schnipsel wird gezeigt, wenn seine Mitte in dem Gebiet liegt, zu dem
+   sein Feld gehört. Drehen und Verschieben ändern an so einem Feld nichts,
+   und Stücke aus unabhängigen Feldern ergeben zusammen wieder genau so ein
+   Feld. Jedes Einzelbild ist damit reiner Zufall. Schnipsel werden immer
+   ganz gezeichnet, nie an der Kontur abgeschnitten, und liegen in zufälliger
+   Reihenfolge übereinander.
+------------------------------------------------------------------------- */
+const TAU = Math.PI * 2, $ = id => document.getElementById(id);
+const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
+
+/* ---------- Formen-Baukasten ---------- */
+function rund(pts) {                       // glatte geschlossene Kurve durch Punkte
+  const p = new Path2D(), n = pts.length;
+  p.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 0; i < n; i++) {
+    const a = pts[(i + n - 1) % n], b = pts[i], c = pts[(i + 1) % n], d = pts[(i + 2) % n];
+    p.bezierCurveTo(b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6,
+                    c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6, c[0], c[1]);
+  }
+  p.closePath(); return p;
+}
+function eckig(pts) { const p = new Path2D(); pts.forEach((q, i) => i ? p.lineTo(...q) : p.moveTo(...q)); p.closePath(); return p; }
+function oval(x, y, rx, ry, w = 0) { const p = new Path2D(); p.ellipse(x, y, rx, ry, w, 0, TAU); return p; }
+function schlauch(pts, r0, r1) {           // Schlauch mit veränderlicher Dicke
+  const p = new Path2D(), n = pts.length - 1, N = 60 * n;
+  for (let i = 0; i <= N; i++) {
+    const u = i / N * n, k = Math.min(n - 1, Math.floor(u)), t = u - k;
+    const a = pts[Math.max(0, k - 1)], b = pts[k], c = pts[k + 1], d = pts[Math.min(n, k + 2)];
+    const f = j => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t);
+    const x = f(0), y = f(1), r = r0 + (r1 - r0) * i / N;
+    p.moveTo(x + r, y); p.arc(x, y, r, 0, TAU);
+  }
+  return p;
+}
+// Punkt q eines Teils (Drehpunkt x,y, Winkel a) in Figurkoordinaten
+const gelenk = (x, y, a, qx, qy) => [x + Math.cos(a) * qx - Math.sin(a) * qy, y + Math.sin(a) * qx + Math.cos(a) * qy];
+
+/* Zweiteiliges Bein: Oberteil iO, Unterteil iU. Gibt Knöchelpunkt und Winkel zurück. */
+function bein(S, iO, iU, [x, y], L1, L2, grund, weite, knie, beuge, p) {
+  const a = grund - weite * Math.sin(p), b = a + knie + beuge * Math.max(0, Math.cos(p));
+  S(iO, x, y, a);
+  const k = gelenk(x, y, a, 0, L1);
+  S(iU, k[0], k[1], b);
+  return [...gelenk(k[0], k[1], b, 0, L2), b];
+}
+
+/* ---------- Figuren ----------
+   teile: von hinten nach vorn. pose(ph,S): setzt je Teil Drehpunkt, Winkel und
+   optional eine Stauchung der Maske. schritt: Weg je Bewegungszyklus.       */
+function vierbeiner(o) {
+  const vo = () => [schlauch([[0, -6], [0, o.v1]], o.vr[0], o.vr[1])];
+  const vu = () => [schlauch([[0, 0], [0, o.v2]], o.vr[1], o.vr[2]), oval(6, o.v2 + 2, o.pf[0], o.pf[1])];
+  const ho = () => [schlauch([[0, -6], [0, o.h1]], o.hr[0], o.hr[1])];
+  const hu = () => [schlauch([[0, 0], [0, o.h2]], o.hr[1], o.hr[2]), oval(4, o.h2 + 2, o.pf[0], o.pf[1], -.35)];
+  return {
+    b: o.b, h: o.h, m: o.m, schritt: o.schritt, takt: o.takt,
+    teile: () => [vo(), vu(), ho(), hu(), o.schwanz, o.rumpf, o.kopf, vo(), vu(), ho(), hu()],
+    pose(ph, S) {
+      const y = -4 * Math.abs(Math.sin(ph)), n = .025 * Math.sin(2 * ph), J = (a, b) => gelenk(0, y, n, a, b);
+      bein(S, 0, 1, J(o.vp[0] + 10, o.vp[1]), o.v1, o.v2, 0, o.weite, .06, .95, ph + Math.PI);
+      bein(S, 2, 3, J(o.hp[0] + 10, o.hp[1]), o.h1, o.h2, -.34, o.weite * .9, .7, .5, ph + .25);
+      S(4, ...J(...o.sp), n + o.wedel * Math.sin(2 * ph));
+      S(5, 0, y, n);
+      S(6, ...J(...o.kp), n + .06 * Math.sin(2 * ph + .8));
+      bein(S, 7, 8, J(...o.vp), o.v1, o.v2, 0, o.weite, .06, .95, ph);
+      bein(S, 9, 10, J(...o.hp), o.h1, o.h2, -.34, o.weite * .9, .7, .5, ph + Math.PI + .25);
+    }
+  };
+}
+const FIGUREN = {
+  hund: Object.assign(vierbeiner({
+    b: 370, h: 275, m: [4, -10], schritt: 205, takt: .72, weite: .47, wedel: .22,
+    v1: 52, v2: 48, vr: [20, 13, 9.5], h1: 56, h2: 60, hr: [28, 14, 9.5], pf: [16, 9.5],
+    vp: [66, 16], hp: [-74, 0], sp: [-94, -20], kp: [72, -26],
+    schwanz: [schlauch([[6, 4], [-30, -8], [-58, -38], [-68, -76]], 12, 8)],
+    rumpf: [rund([[-95, -28], [-60, -37], [0, -33], [50, -40], [84, -50], [104, -22], [102, 12], [78, 38], [30, 36], [-20, 23], [-60, 15], [-92, 22], [-108, 0]])],
+    kopf: [rund([[-26, -6], [-6, -46], [6, -74], [24, -90], [46, -89], [60, -75], [92, -69], [101, -59], [95, -45], [64, -39], [46, -32], [38, -6], [28, 20], [-4, 22]]),
+           eckig([[3, -72], [8, -124], [38, -88]]), eckig([[24, -84], [36, -116], [48, -84]])]
+  }), { name: 'Hund' }),
+  katze: Object.assign(vierbeiner({
+    b: 340, h: 270, m: [-12, -22], schritt: 185, takt: .66, weite: .42, wedel: .1,
+    v1: 46, v2: 44, vr: [17, 11.5, 9], h1: 50, h2: 54, hr: [27, 13, 9], pf: [14, 9],
+    vp: [66, 14], hp: [-74, 2], sp: [-96, -14], kp: [80, -18],
+    schwanz: [schlauch([[8, 4], [-28, -14], [-44, -52], [-34, -92], [-52, -128]], 11, 9)],
+    rumpf: [rund([[-92, -26], [-50, -35], [0, -29], [50, -33], [80, -36], [98, -12], [86, 20], [40, 27], [-20, 22], [-62, 18], [-94, 20], [-108, -4]])],
+    kopf: [schlauch([[-8, 4], [18, -30]], 25, 22), oval(30, -44, 34, 29), oval(56, -34, 15, 13),
+           eckig([[0, -52], [4, -102], [32, -70]]), eckig([[30, -70], [54, -102], [60, -54]])]
+  }), { name: 'Katze' }),
+  dino: {
+    name: 'T-Rex', b: 400, h: 300, m: [-26, -4], schritt: 230, takt: .62,
+    teile: () => {
+      const o = () => [schlauch([[0, -4], [2, 62]], 37, 19)], u = () => [schlauch([[0, 0], [0, 58]], 18, 11)],
+            f = () => [schlauch([[-6, 0], [40, 7]], 12, 9)], arm = () => [schlauch([[0, 0], [14, 24], [34, 20]], 10, 8)];
+      return [arm(), o(), u(), f(),
+        [schlauch([[4, 0], [-62, 4], [-118, -8]], 23, 8)], [schlauch([[14, 0], [-84, 4]], 39, 23)],
+        [rund([[-40, -34], [10, -50], [60, -62], [92, -50], [98, -20], [76, 16], [30, 36], [-20, 38], [-48, 10]])],
+        [rund([[22, -40], [62, -34], [102, -30], [100, -16], [58, -10], [18, -20]])],
+        [schlauch([[-14, 14], [14, -36]], 31, 26), rund([[-10, -56], [14, -84], [44, -88], [66, -78], [104, -70], [118, -54], [110, -38], [70, -38], [40, -30], [4, -26]])],
+        o(), u(), f(), arm()];
+    },
+    pose(ph, S) {
+      const y = -5 * Math.abs(Math.sin(ph)), n = .035 * Math.sin(2 * ph), J = (a, b) => gelenk(0, y, n, a, b);
+      const fuss = (i, k) => S(i, k[0], k[1], k[2] * .35);
+      S(0, ...J(82, 2), n - .1);
+      fuss(3, bein(S, 1, 2, J(6, 4), 62, 58, -.42, .5, .78, .6, ph + Math.PI));
+      const w = n + .1 * Math.sin(ph), t = J(-34, -8); S(5, ...t, w);
+      S(4, ...gelenk(...t, w, -84, 4), w + .22 * Math.sin(ph - .9));
+      S(6, 0, y, n);
+      const k = J(84, -36), kw = n + .07 * Math.sin(2 * ph + .7);
+      S(7, ...k, kw + .1 + .1 * Math.sin(ph)); S(8, ...k, kw);
+      fuss(11, bein(S, 9, 10, J(-2, 4), 62, 58, -.42, .5, .78, .6, ph));
+      S(12, ...J(74, 6), n + .12 * Math.sin(ph));
+    }
+  },
+  mensch: {
+    name: 'Mensch', b: 210, h: 330, m: [0, -4], schritt: 262, takt: .7,
+    teile: () => {
+      const ao = () => [schlauch([[0, 0], [0, 50]], 14, 11)], au = () => [schlauch([[0, 0], [0, 50]], 11, 9)],
+            bo = () => [schlauch([[0, 0], [0, 74]], 22, 15)], bu = () => [schlauch([[0, 0], [0, 70]], 15, 10)],
+            f = () => [schlauch([[-5, 0], [28, 5]], 10, 8)];
+      return [ao(), au(), bo(), bu(), f(), [schlauch([[0, 0], [5, -82]], 25, 28)],
+        [schlauch([[0, 6], [3, -14]], 13, 12), oval(6, -34, 23, 27)], bo(), bu(), f(), ao(), au()];
+    },
+    pose(ph, S) {
+      const y = -5 * Math.abs(Math.sin(ph)), n = .07, J = (a, b) => gelenk(0, y, n, a, b);
+      const b = (i, p) => { const k = bein(S, i, i + 1, [0, y], 74, 70, -.08, .5, .08, 1, p); S(i + 2, k[0], k[1], k[2] * .7); };
+      const arm = (i, p) => { const [x, z] = J(5, -84), a = -.6 * Math.sin(p) + .1; S(i, x, z, a); S(i + 1, ...gelenk(x, z, a, 0, 50), a - .75 - .3 * Math.sin(p)); };
+      arm(0, ph); b(2, ph + Math.PI); S(5, 0, y, n); S(6, ...J(6, -108), n - .05); b(7, ph); arm(10, ph + Math.PI);
+    }
+  },
+  fisch: {
+    name: 'Fisch', b: 350, h: 190, m: [-14, 0], schritt: 230, takt: .8,
+    teile: () => [
+      [rund([[10, 0], [-24, -16], [-66, -62], [-78, -52], [-60, 0], [-78, 52], [-66, 62], [-24, 16]])],
+      [schlauch([[14, 0], [-60, 0]], 40, 15)],
+      [rund([[142, 4], [120, -26], [76, -52], [20, -60], [-36, -42], [-46, 0], [-36, 42], [20, 60], [80, 48], [122, 28]]),
+       rund([[60, -48], [20, -92], [-28, -88], [-20, -40]]), rund([[10, 52], [-14, 84], [-34, 78], [-20, 38]])],
+      [rund([[6, -10], [-22, -4], [-56, 26], [-50, 40], [-16, 26], [8, 12]])]],
+    pose(ph, S) {
+      const n = .05 * Math.sin(ph), w = n + .2 * Math.sin(ph - .8), k = gelenk(0, 0, n, -40, 0);
+      S(0, ...gelenk(...k, w, -58, 0), w + .42 * Math.sin(ph - 1.7)); S(1, ...k, w); S(2, 0, 0, n);
+      S(3, ...gelenk(0, 0, n, 52, 14), n + .35 * Math.sin(ph * 2));
+    },
+    hub: ph => 14 * Math.sin(ph * .37)
+  },
+  falter: {
+    name: 'Schmetterling', b: 270, h: 270, m: [0, 0], schritt: 120, takt: 1.15,
+    teile: () => {
+      const fl = v => [rund([[-4, -16], [36, -82], [96, -112], [128, -92], [112, -34], [58, 4], [-4, 14]].map(([x, y]) => [x * v, y])),
+                       rund([[-4, -6], [52, -4], [92, 26], [84, 76], [54, 98], [24, 58], [-4, 26]].map(([x, y]) => [x * v, y]))];
+      return [fl(-1), fl(1), [schlauch([[0, -46], [0, 58]], 12, 9), oval(0, -56, 13, 13), schlauch([[4, -62], [18, -88], [36, -100]], 5, 7), schlauch([[-4, -62], [-18, -88], [-36, -100]], 5, 7)]];
+    },
+    pose(ph, S) { const f = .62 + .38 * Math.cos(ph), n = .95 + .12 * Math.sin(ph * .31); S(0, 0, 0, n, f, 62); S(1, 0, 0, n, f, -62); S(2, 0, 0, n); },
+    hub: ph => 26 * Math.sin(ph * .19) + 6 * Math.sin(ph)
+  },
+  wort: {
+    name: 'Eigenes Wort', b: 540, h: 230, m: [0, 0], schritt: 260, takt: .6, kreis: true,
+    teile: null, pose(ph, S) { S(0, 0, 0, 0); }
+  }
+};
+
+/* ---------- Muster ---------- */
+const MUSTER = {
+  konfetti: { name: 'Konfetti', form: 0, h: [7.6, 1.8], dichte: .0175, tiefe: .5, grund: '#04050a',
+    farben: ['#1f52e0', '#1f52e0', '#2a6bf0', '#1b3fb8', '#2f86c4', '#3f9dbd', '#e0222a', '#e0222a', '#b3171e', '#8a1419', '#f6b92c', '#e5ad4a', '#8f7d3c', '#46307f'] },
+  streusel: { name: 'Streusel', form: 0, h: [7.2, 2.9], dichte: .0135, tiefe: .06, grund: '#fbe9dc', strich: '#1c1024',
+    farben: ['#ff6f9f', '#ffffff', '#5cc8c0', '#ffc845', '#7db4ff', '#a873e0', '#6b3a26', '#ff8f5c'] },
+  punkte: { name: 'Punkte', form: 1, h: [4.4, 4.4], dichte: .023, tiefe: .3, grund: '#0d1a26',
+    farben: ['#e8583c', '#f4a540', '#f7d774', '#3f8f7c', '#2b6ca3', '#74b3ce', '#d9e2cf', '#7a4a86'] },
+  scherben: { name: 'Scherben', form: 3, h: [9, 9], dichte: .015, tiefe: .45, grund: '#08070f',
+    farben: ['#c2185b', '#7b1fa2', '#1a56c4', '#009688', '#4db6ac', '#ff7043', '#ffd54f', '#e8eaf6'] },
+  laub: { name: 'Herbstlaub', form: 4, h: [11, 5], dichte: .0145, tiefe: .4, grund: '#170d07',
+    farben: ['#c8451b', '#e07a1f', '#f0a62b', '#9c2a17', '#7a5a22', '#d8bd4b', '#5f6b2a', '#8a3b1c'] },
+  rauschen: { name: 'Bildrauschen', form: 2, h: [4.2, 4.2], dichte: .033, tiefe: 0, grund: '#7c7c7c', gerade: true, grau: true, strich: '#e8004f', farben: [] },
+  ringe: { name: 'Ringe', form: 5, h: [8, 8], dichte: .0115, tiefe: .3, grund: '#06201f',
+    farben: ['#f2efe0', '#66d1b8', '#f26d5b', '#f9c74f', '#4aa3c7', '#2b7a6f'] },
+  sterne: { name: 'Sterne', form: 6, h: [9, 9], dichte: .0125, tiefe: .55, grund: '#0a0a24',
+    farben: ['#ffe28a', '#ffffff', '#9fb8ff', '#ff9ec4', '#7f7bff', '#ffc14d'] }
+};
+const MODI = {
+  lauf:  { name: 'Läuft durch', text: 'Das Konfetti steht still, die Figur läuft hindurch. Drück auf Pause, und sie ist weg.' },
+  stopp: { name: 'Stop & Go', text: 'Die Figur bleibt immer wieder stehen und verschwindet dabei, ganz ohne Pause.' },
+  strom: { name: 'Auf der Stelle', text: 'Die Figur läuft auf der Stelle, der Hintergrund zieht vorbei.' },
+  hand:  { name: 'Mit der Hand', text: 'Bewege Maus oder Finger über das Bild. Die Figur gibt es nur, solange du dich bewegst.' },
+  flirr: { name: 'Nur Flirren', text: 'Kein Schnipsel wandert. Innerhalb der Figur flirren sie nur, außerhalb nicht.' }
+};
+const REGLER = {
+  tempo:  ['Tempo', .25, 2, 1], chaos: ['Gewusel', 0, 1, .3], dichte: ['Dichte', .4, 1.7, 1],
+  korn:   ['Schnipselgröße', .6, 2, 1], groesse: ['Figurgröße', .5, 1.35, 1]
+};
+const Z = { figur: 'hund', muster: 'konfetti', modus: 'lauf', wort: 'HALLO', laeuft: true, umriss: false };
+for (const k in REGLER) Z[k] = REGLER[k][3];
+
+/* ---------- WebGL ---------- */
+const bild = $('bild'), gl = bild.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
+let U, puffer;
+if (!gl) $('fehler').hidden = false;
+function glStart() {
+  const vs = `#version 300 es
+  layout(location=0) in vec4 a; layout(location=1) in vec4 farbe;
+  uniform vec2 aufl, h; out vec2 p; flat out vec4 f; flat out float g;
+  void main(){
+    vec2 e=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.; p=e*(h*a.w+1.); f=farbe; g=a.w;
+    float c=cos(a.z), s=sin(a.z);
+    vec2 w=a.xy+vec2(c*p.x-s*p.y, s*p.x+c*p.y);
+    gl_Position=vec4(w/aufl*2.-1.,0,1); gl_Position.y*=-1.;
+  }`;
+  const fs = `#version 300 es
+  precision highp float; in vec2 p; flat in vec4 f; flat in float g; uniform vec2 h; uniform float dpr; uniform int form; out vec4 o;
+  void main(){
+    vec2 q=abs(p), r=h*g; float d; vec3 c=f.rgb;
+    if(form==0) d=length(vec2(max(q.x-(r.x-r.y),0.),q.y))-r.y;
+    else if(form==1) d=length(p)-r.x;
+    else if(form==2) d=max(q.x-r.x,q.y-r.y);
+    else if(form==3) d=max(q.y*.866+p.x*.5,-p.x)-r.x*.5;
+    else if(form==4){ float R=(r.x*r.x+r.y*r.y)/(2.*r.y); d=length(vec2(p.x,q.y+R-r.y))-R; c*=1.-.35*smoothstep(1.1,.3,q.y); }
+    else if(form==5) d=abs(length(p)-r.x*.76)-r.x*.22;
+    else { float w=mod(atan(p.y,p.x)+.62831853,1.25663706)-.62831853; vec2 s=length(p)*vec2(cos(w),abs(sin(w)));
+           vec2 A=vec2(r.x,0), B=r.x*.45*vec2(.80901699,.58778525), n=normalize(vec2(B.y,A.x-B.x)); d=dot(s-A,n); }
+    float m=clamp(.5-d*dpr,0.,1.); if(m<=0.) discard; o=vec4(c*m,m);
+  }`;
+  const prog = gl.createProgram();
+  for (const [t, q] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(t); gl.shaderSource(s, q); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    gl.attachShader(prog, s);
+  }
+  gl.linkProgram(prog); gl.useProgram(prog);
+  U = {}; for (const n of ['aufl', 'h', 'dpr', 'form']) U[n] = gl.getUniformLocation(prog, n);
+  puffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, puffer);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 20, 0); gl.vertexAttribDivisor(0, 1);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 20, 16); gl.vertexAttribDivisor(1, 1);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+}
+const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+function maleGL(daten, n, m, korn, b, h, dpr) {
+  gl.viewport(0, 0, bild.width, bild.height);
+  const g = hex(m.grund); gl.clearColor(g[0] / 255, g[1] / 255, g[2] / 255, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.uniform2f(U.aufl, b, h); gl.uniform2f(U.h, m.h[0] * korn, m.h[1] * korn); gl.uniform1f(U.dpr, dpr); gl.uniform1i(U.form, m.form);
+  gl.bufferData(gl.ARRAY_BUFFER, daten.subarray(0, n * 5), gl.DYNAMIC_DRAW);
+  gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+}
+
+/* ---------- Zufall ---------- */
+const zz = Math.random;
+function poisson(l) {                       // große Mittelwerte: Normalnäherung
+  if (l > 60) return Math.max(0, Math.round(l + Math.sqrt(l) * Math.sqrt(-2 * Math.log(1 - zz())) * Math.cos(TAU * zz())));
+  let k = 0, p = 1, e = Math.exp(-l); while ((p *= zz()) > e) k++; return k;
+}
+function farbe(m) {                         // zufällige Farbe als gepacktes RGBA
+  let r, g, b;
+  if (m.grau) r = g = b = 14 + zz() * 230 | 0;
+  else { [r, g, b] = hex(m.farben[zz() * m.farben.length | 0]); const t = 1 - m.tiefe * zz(); r *= t; g *= t; b *= t; }
+  return (255 << 24 | (b | 0) << 16 | (g | 0) << 8 | r | 0) >>> 0;
+}
+
+/* ---------- Masken: jedes Teil als kleines Schwarzweißbild ---------- */
+const AUF = 1.6, HALB = 275, maskenSpeicher = {};
+function wortZeichnen(g, w) {
+  g.font = '900 200px "Arial Black","Segoe UI Black",Impact,sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  const b = g.measureText(w).width || 1, f = Math.min(1.15, 520 / b);
+  g.save(); g.scale(f, f); g.fillText(w, 0, 10); g.restore();
+}
+function masken(name) {
+  const key = name === 'wort' ? 'wort:' + Z.wort : name;
+  if (maskenSpeicher[key]) return maskenSpeicher[key];
+  const N = Math.ceil(HALB * 2 * AUF), c = document.createElement('canvas'); c.width = c.height = N;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  const wort = Z.wort;
+  const maler = name === 'wort' ? [g => wortZeichnen(g, wort)] : FIGUREN[name].teile().map(ps => g => ps.forEach(p => g.fill(p)));
+  const teile = maler.map(male => {
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, N, N);
+    g.setTransform(AUF, 0, 0, AUF, N / 2, N / 2); g.fillStyle = '#fff'; male(g);
+    const d = g.getImageData(0, 0, N, N).data;
+    let x0 = N, x1 = -1, y0 = N, y1 = -1;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (d[4 * (y * N + x) + 3] > 127) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) { x0 = x1 = y0 = y1 = N >> 1; }
+    const b = x1 - x0 + 1, h = y1 - y0 + 1, bit = new Uint8Array(b * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < b; x++) bit[y * b + x] = d[4 * ((y + y0) * N + x + x0) + 3] > 127 ? 1 : 0;
+    return { male, bit, b, h, x: x0 / AUF - HALB, y: y0 / AUF - HALB, bu: b / AUF, hu: h / AUF };
+  });
+  if (name === 'wort') for (const k in maskenSpeicher) if (k.startsWith('wort:')) delete maskenSpeicher[k];
+  return maskenSpeicher[key] = teile;
+}
+
+/* ---------- Szene ---------- */
+const RAND = 48;
+const korn = () => Z.korn * klemm(Math.min(B, H * 1.6) / 850, .62, 1.2);   // Schnipsel wachsen mit der Bildfläche
+let B = 0, H = 0, dpr = 1, s = 1, teile = [], fig, mus;
+let N = 0, wem, px, py, win, dreh, f1, f2, w1, w2, gr, col, aus, ausU;
+let pose = new Float64Array(0);             // je Teil: x, y, cos, sin, Stauchung, Versatz, Winkel
+const L = { x: 0, y: 0, dir: 1, ph: 0, flussX: 0, zeit: 0, uhr: 0, q: 0, zx: null, zy: null };
+let kasten = [0, 0, 0, 0];
+
+function baue() {
+  fig = FIGUREN[Z.figur]; mus = MUSTER[Z.muster]; teile = masken(Z.figur);
+  s = Math.min(B * .62 / fig.b, H * .8 / fig.h) * Z.groesse;
+  pose = new Float64Array(teile.length * 7);
+  let lam = mus.dichte * Z.dichte / (korn() * korn());
+  const flaechen = [(B + 2 * RAND) * (H + 2 * RAND), ...teile.map(t => t.bu * t.hu * s * s)];
+  const summe = flaechen.reduce((a, b) => a + b, 0);
+  lam = Math.min(lam, 110000 / summe);
+  const zahl = flaechen.map(f => poisson(lam * f));
+  N = zahl.reduce((a, b) => a + b, 0);
+  wem = new Int16Array(N); let i = 0;
+  zahl.forEach((n, k) => { wem.fill(k - 1, i, i + n); i += n; });
+  for (i = N - 1; i > 0; i--) { const j = zz() * (i + 1) | 0, t = wem[i]; wem[i] = wem[j]; wem[j] = t; }   // zufällig stapeln
+  const F = () => new Float32Array(N);
+  px = F(); py = F(); win = F(); dreh = F(); f1 = F(); f2 = F(); w1 = F(); w2 = F(); gr = F(); col = new Uint32Array(N);
+  for (i = 0; i < N; i++) {
+    const k = wem[i];
+    if (k < 0) { px[i] = zz() * (B + 2 * RAND); py[i] = zz() * (H + 2 * RAND); }
+    else { const t = teile[k]; px[i] = (t.x + zz() * t.bu) * s; py[i] = (t.y + zz() * t.hu) * s; }
+    win[i] = mus.gerade ? 0 : zz() * TAU;
+    dreh[i] = (zz() < .5 ? -1 : 1) * (.6 + 1.6 * zz());
+    f1[i] = zz() * TAU; f2[i] = zz() * TAU; w1[i] = 2 + 4 * zz(); w2[i] = 2 + 4 * zz();
+    gr[i] = mus.gerade ? 1 : .78 + .42 * zz(); col[i] = farbe(mus);
+  }
+  aus = new Float32Array(N * 5); ausU = new Uint32Array(aus.buffer);
+}
+
+function neuStart() {
+  L.dir = 1; L.ph = 0; L.uhr = 0; L.q = 0; L.zx = L.zy = null; L.y = 0;
+  L.x = (Z.modus === 'lauf' || Z.modus === 'stopp') && !fig.kreis ? -B * .22 : 0;
+}
+
+/* Einen Zeitschritt weiter */
+function schritt(dt) {
+  L.zeit += dt;
+  let v = fig.schritt * s * fig.takt * Z.tempo, weg = v * dt;
+  if (Z.modus === 'stopp') {
+    L.uhr += dt; const u = L.uhr % 3.4, drin = Math.abs(L.x) < B * .36;
+    if (u > 1.9 && drin) weg *= Math.max(0, 1 - (u - 1.9) / .12);
+    else if (u < .12 && drin) weg *= u / .12;
+  }
+  if (Z.modus === 'strom') { L.flussX -= weg; L.ph += TAU * weg / (fig.schritt * s); return; }
+  if (Z.modus === 'hand') {
+    if (L.zx === null) return;
+    let dx = (L.zx - L.x), dy = (L.zy - L.y); const f = Math.min(1, dt * 14);
+    if (Math.hypot(dx, dy) > .6) { dx *= f; dy *= f; }
+    if (Math.abs(dx) > 1.2 && !fig.kreis) L.dir = Math.sign(dx);
+    L.x += dx; L.y += dy; L.ph += TAU * Math.hypot(dx, dy) / (fig.schritt * s); return;
+  }
+  L.ph += TAU * weg / (fig.schritt * s);
+  if (fig.kreis) { const R = H * .11; L.q += weg / R; L.x = R * Math.sin(L.q); L.y = -R * Math.cos(L.q); return; }
+  L.x += L.dir * weg;
+  const grenze = B / 2 + fig.b * s * .56;
+  if (L.x * L.dir > grenze) { L.x = L.dir * grenze; L.dir *= -1; }
+}
+
+/* Haltung ausrechnen: Lage aller Teile und umschließendes Rechteck */
+function stelle() {
+  fig.pose(L.ph, (k, x, y, a, st = 1, mitte = 0) => {
+    const o = k * 7; pose[o] = x; pose[o + 1] = y; pose[o + 2] = Math.cos(a); pose[o + 3] = Math.sin(a);
+    pose[o + 4] = st; pose[o + 5] = (1 - st) * mitte; pose[o + 6] = a;
+  });
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  teile.forEach((t, k) => {
+    const o = k * 7;
+    for (const [u, w] of [[t.x, t.y], [t.x + t.bu, t.y], [t.x, t.y + t.hu], [t.x + t.bu, t.y + t.hu]]) {
+      const q = u * pose[o + 4], X = pose[o] + pose[o + 2] * q - pose[o + 3] * w, Y = pose[o + 1] + pose[o + 3] * q + pose[o + 2] * w;
+      x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y);
+    }
+  });
+  kasten = [x0 - 1, x1 + 1, y0 - 1, y1 + 1];
+}
+const mitteX = () => B / 2 + L.x, mitteY = () => H / 2 + L.y + (fig.hub ? fig.hub(L.ph) * s : 0);
+
+/* Welches Teil liegt an diesem Punkt zuoberst? -1 = Hintergrund */
+function wer(wx, wy, ox, oy) {
+  const X = L.dir * (wx - ox) / s + fig.m[0], Y = (wy - oy) / s + fig.m[1];
+  if (X < kasten[0] || X > kasten[1] || Y < kasten[2] || Y > kasten[3]) return -1;
+  for (let k = teile.length - 1; k >= 0; k--) {
+    const o = k * 7, t = teile[k], dx = X - pose[o], dy = Y - pose[o + 1], c = pose[o + 2], n = pose[o + 3];
+    const ix = Math.floor(((c * dx + n * dy) / pose[o + 4] - t.x) * AUF); if (ix < 0 || ix >= t.b) continue;
+    const iy = Math.floor((-n * dx + c * dy - t.y) * AUF); if (iy < 0 || iy >= t.h) continue;
+    if (t.bit[iy * t.b + ix]) return k;
+  }
+  return -1;
+}
+
+/* Sichtbare Schnipsel einsammeln */
+function sammle(dt) {
+  stelle();
+  const TB = B + 2 * RAND, TH = H + 2 * RAND, ox = mitteX(), oy = mitteY(), flirr = Z.modus === 'flirr';
+  const A = Z.chaos * 7 * korn(), sp = mus.gerade || flirr ? 0 : Z.chaos * 1.6, t = L.zeit, d = L.dir;
+  const farbwechsel = mus.gerade || mus.form === 1 || mus.form === 5;
+  const fl = ((L.flussX % TB) + TB) % TB; let n = 0;
+  for (let i = 0; i < N; i++) {
+    const k = wem[i]; let x, y, a = win[i] + sp * dreh[i] * t;
+    if (k < 0) {
+      x = px[i] + fl; if (x >= TB) x -= TB; x -= RAND; y = py[i] - RAND;
+      const w = wer(x, y, ox, oy);
+      if (flirr) {
+        if (w >= 0 && dt > 0) { if (farbwechsel) { if (zz() < dt * 9 * Z.tempo) col[i] = farbe(mus); } else win[i] += dreh[i] * 4.5 * Z.tempo * dt; }
+      } else if (w >= 0) continue;
+    } else {
+      if (flirr) continue;
+      const o = k * 7, c = pose[o + 2], q = pose[o + 3], lx = px[i] + pose[o + 5] * s, ly = py[i];
+      x = ox + d * ((pose[o] - fig.m[0]) * s + c * lx - q * ly);
+      y = oy + (pose[o + 1] - fig.m[1]) * s + q * lx + c * ly;
+      if (x < -RAND || x > B + RAND || y < -RAND || y > H + RAND || wer(x, y, ox, oy) !== k) continue;
+      if (!mus.gerade) { a += pose[o + 6]; if (d < 0) a = Math.PI - a; }
+    }
+    // Gewusel: gleiche Zufallsbewegung für alle, erst nach der Entscheidung über die Sichtbarkeit
+    const j = n * 5;
+    aus[j] = x + A * Math.sin(w1[i] * t + f1[i]); aus[j + 1] = y + A * Math.sin(w2[i] * t + f2[i]);
+    aus[j + 2] = a; aus[j + 3] = gr[i]; ausU[j + 4] = col[i]; n++;
+  }
+  return n;
+}
+
+const um = $('umriss'), ug = um.getContext('2d');
+function maleUmriss() {
+  ug.setTransform(1, 0, 0, 1, 0, 0); ug.clearRect(0, 0, um.width, um.height);
+  if (!Z.umriss) return;
+  const alle = () => teile.forEach((t, k) => {
+    const o = k * 7;
+    ug.setTransform(dpr * s * L.dir, 0, 0, dpr * s, dpr * mitteX(), dpr * mitteY());
+    ug.translate(pose[o] - fig.m[0], pose[o + 1] - fig.m[1]); ug.rotate(pose[o + 6]); ug.scale(pose[o + 4], 1);
+    t.male(ug);
+  });
+  ug.fillStyle = mus.strich || '#fff'; alle();
+  // Rand = Silhouette, ringsum verschoben gemalt, minus Silhouette
+  const c = maleUmriss.c || (maleUmriss.c = document.createElement('canvas')); c.width = um.width; c.height = um.height;
+  c.getContext('2d').drawImage(um, 0, 0);
+  ug.setTransform(1, 0, 0, 1, 0, 0);
+  for (let i = 0; i < 16; i++) ug.drawImage(c, 3 * dpr * Math.cos(i / 16 * TAU), 3 * dpr * Math.sin(i / 16 * TAU));
+  ug.globalCompositeOperation = 'destination-out'; ug.drawImage(c, 0, 0);
+  ug.globalCompositeOperation = 'destination-over'; ug.globalAlpha = .16; ug.drawImage(c, 0, 0);
+  ug.globalAlpha = 1; ug.globalCompositeOperation = 'source-over';
+}
+
+function zeichne(dt = 0) {
+  if (!gl || !N) return 0;
+  const n = sammle(dt); maleGL(aus, n, mus, korn(), B, H, dpr); maleUmriss(); return n;
+}
+let zuletzt = 0;
+function lauf(t) {
+  const dt = Math.min(.05, (t - zuletzt) / 1000 || 0); zuletzt = t;
+  if (Z.laeuft && N) { schritt(dt); zeichne(dt); }
+  requestAnimationFrame(lauf);
+}
+function groesse() {
+  const r = $('buehne').getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
+  const b = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
+  if (b === B && h === H && d === dpr && N) return;
+  const vorher = B; B = b; H = h; dpr = d;
+  for (const c of [bild, um]) { c.width = Math.round(b * d); c.height = Math.round(h * d); }
+  baue(); if (!vorher) neuStart(); zeichne();
+}
+
+/* ---------- Bedienung ---------- */
+function auswahl(feld, liste, name, wechsel, zusatz) {
+  for (const k in liste) {
+    const l = document.createElement('label'), i = document.createElement('input'), sp = document.createElement('span');
+    i.type = 'radio'; i.name = name; i.value = k; i.checked = Z[name] === k;
+    i.onchange = () => { Z[name] = k; wechsel(); };
+    if (zusatz) sp.append(zusatz(liste[k])); sp.append(liste[k].name); l.append(i, sp); feld.append(l);
+  }
+}
+function vorschau(m) {                       // echte kleine Probe des Musters
+  const b = 92, h = 56, c = document.createElement('canvas'); c.width = b; c.height = h;
+  const n = Math.round((b + 30) * (h + 30) * m.dichte * 1.2), d = new Float32Array(n * 5), u = new Uint32Array(d.buffer);
+  for (let i = 0; i < n; i++) { d[5 * i] = zz() * (b + 30) - 15; d[5 * i + 1] = zz() * (h + 30) - 15; d[5 * i + 2] = m.gerade ? 0 : zz() * TAU; d[5 * i + 3] = 1; u[5 * i + 4] = farbe(m); }
+  bild.width = b; bild.height = h; maleGL(d, n, m, 1, b, h, 1); c.getContext('2d').drawImage(bild, 0, 0); return c;
+}
+function setzePause(an) { Z.laeuft = !an; $('pause').textContent = an ? 'Weiter' : 'Pause'; }
+function setzeUmriss(an) { Z.umriss = an; $('zeigen').setAttribute('aria-pressed', an); zeichne(); }
+function neu(start) { $('wort').hidden = Z.figur !== 'wort'; baue(); if (start) neuStart(); zeichne(); }
+function modusText() { $('hinweis').textContent = MODI[Z.modus].text; $('buehne').classList.toggle('hand', Z.modus === 'hand'); }
+function vollbild() { document.fullscreenElement ? document.exitFullscreen() : $('buehne').requestFullscreen?.().catch(() => {}); }
+
+if (gl) {
+  glStart();
+  auswahl($('w-modus'), MODI, 'modus', () => { modusText(); neuStart(); if (!Z.laeuft) setzePause(false); zeichne(); });
+  auswahl($('w-muster'), MUSTER, 'muster', () => neu(false), vorschau);
+  auswahl($('w-figur'), FIGUREN, 'figur', () => neu(true));
+  for (const k in REGLER) {
+    const [n, a, b, w] = REGLER[k], l = document.createElement('label'), i = document.createElement('input');
+    i.type = 'range'; i.min = a; i.max = b; i.step = .01; i.value = w;
+    i.oninput = () => { Z[k] = +i.value; if (k !== 'tempo' && k !== 'chaos') baue(); zeichne(); };
+    l.append(n, i); $('regler').append(l);
+  }
+  $('pause').onclick = () => setzePause(Z.laeuft);
+  $('zeigen').onclick = () => setzeUmriss(!Z.umriss);
+  $('mehr').onclick = e => { const z = $('regler').hidden = !$('regler').hidden; e.currentTarget.setAttribute('aria-expanded', !z); };
+  if (document.fullscreenEnabled) $('voll').onclick = vollbild; else $('voll').hidden = true;
+  $('wort').oninput = e => { Z.wort = e.target.value.trim() || '?'; neu(false); };
+  addEventListener('keydown', e => {
+    if (e.target.matches('input[type=text]') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === ' ' && !e.target.matches('button:focus-visible')) { e.preventDefault(); if (!e.repeat) setzePause(Z.laeuft); }
+    else if (e.key === 'u' || e.key === 'U') setzeUmriss(!Z.umriss);
+    else if ((e.key === 'f' || e.key === 'F') && document.fullscreenEnabled) vollbild();
+  });
+  const zeiger = e => {
+    if (Z.modus !== 'hand') return;
+    const r = $('buehne').getBoundingClientRect(); L.zx = e.clientX - r.left - B / 2; L.zy = e.clientY - r.top - H / 2;
+  };
+  $('buehne').addEventListener('pointermove', zeiger); $('buehne').addEventListener('pointerdown', zeiger);
+  modusText();
+  new ResizeObserver(groesse).observe($('buehne')); groesse();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) setzePause(true);
+  requestAnimationFrame(lauf);
+}
+</script>
+</body>
+</html>
