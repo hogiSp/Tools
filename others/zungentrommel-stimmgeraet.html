@@ -206,11 +206,11 @@ function horcher(sr){let lt=null,h=[],an=null,ruhe=-9;const H=512,V=Math.ceil(.2
       h.push(l);if(h.length>V)h.shift();}
     aus.laut=laut;return aus;};}
 /* Schläge auch im lauten Nachklang hören: zusätzlich zählt das kurze helle Tock (Höhenanteil springt an). Gibt [Zeit, Pegel, Tock] zurück. */
-function tockohr(sr,fein=()=>1,pause=()=>.16){let lt=null,L=[],H=[],an=null,ruhe=-9;const h=256,V=Math.ceil(.16*sr/h);
-  return (buf,t)=>{const aus=[],F=fein(),n=lt==null?0:Math.min(N-1024,Math.round((t-lt)*sr/h)*h);lt=t;aus.l=aus.k=0;
+function tockohr(sr){let lt=null,L=[],H=[],an=null,ruhe=-9;const h=256,V=Math.ceil(.16*sr/h);
+  return (buf,t)=>{const aus=[],n=lt==null?0:Math.min(N-1024,Math.round((t-lt)*sr/h)*h);lt=t;aus.l=aus.k=0;
     for(let e=N-n+h;e<=N;e+=h){let q=0,d=0;for(let i=e-512;i<e;i++)q+=buf[i]*buf[i];for(let i=e-h;i<e;i++){const y=buf[i]-2*buf[i-1]+buf[i-2];d+=y*y;}const l=Math.sqrt(q/512),k=Math.sqrt(d/h),z=t-(N-e)/sr;aus.l=Math.max(aus.l,l);aus.k=Math.max(aus.k,k);
       if(an){an[1]=Math.max(an[1],l);an[2]=Math.max(an[2],k-an[4]);if(z-an[0]>.05){aus.push([an[0],Math.sqrt(Math.max(0,an[1]**2-an[3]**2)),an[2]]);an=null;}}
-      else if(H.length>=V&&z-ruhe>pause()){const ml=Math.max(...L),mh=H.slice(0,-1).reduce((a,b)=>Math.max(a,b),0);if(l>(1+.16*F)*ml||k>(1+.7*F)*mh&&k>.0005*F){an=[z,l,k-mh,ml,mh];ruhe=z;}}
+      else if(H.length>=V&&z-ruhe>.16){const ml=Math.max(...L),mh=H.slice(0,-1).reduce((a,b)=>Math.max(a,b),0);if(l>1.16*ml||k>1.7*mh&&k>.0005){an=[z,l,k-mh,ml,mh];ruhe=z;}}
       L.push(l);H.push(k);if(L.length>V){L.shift();H.shift();}}
     return aus;};}
 /* Tonleiter: Töne in bekannter Reihenfolge (stufen in Halbtönen über Zunge 1). Je lautem Schlag wird notiert, welche Töne
@@ -395,9 +395,9 @@ function stopp(){cancelAnimationFrame(raf);strom?.getTracks().forEach(t=>t.stop(
 $('mik').onclick=()=>strom?stopp():mikro();
 async function mikro(){if($('mik').disabled)return;$('mik').disabled=true;
   try{strom=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-    ctx=new (window.AudioContext||window.webkitAudioContext)();await ctx.resume();const an=ctx.createAnalyser();an.fftSize=Kern.N;ctx.createMediaStreamSource(strom).connect(an);
-    const buf=new Float32Array(Kern.N),L=Kern.lauf(ctx.sampleRate,ziel,live,schlag,()=>balken(ctx.sampleRate),()=>Math.max(.004,(schwelle??0)*.6));let t0=0;
-    const tick=t=>{raf=requestAnimationFrame(tick);if(t-t0<60||t<sperre)return;t0=t;an.getFloatTimeDomainData(buf);if(lied){Kern.spektrum(buf);liedTakt(t/1000,ctx.sampleRate,buf);}else if(reihe){Kern.spektrum(buf);balken(ctx.sampleRate);reiheTakt(t/1000,ctx.sampleRate,buf);}else L.takt(t/1000,buf);};raf=requestAnimationFrame(tick);
+    ctx=new (window.AudioContext||window.webkitAudioContext)();await ctx.resume();const an=ctx.createAnalyser();an.fftSize=Kern.N;const lang=ctx.createAnalyser();lang.fftSize=32768;{const m=ctx.createMediaStreamSource(strom);m.connect(an);m.connect(lang);}
+    const buf=new Float32Array(Kern.N),weit=new Float32Array(32768),L=Kern.lauf(ctx.sampleRate,ziel,live,schlag,()=>balken(ctx.sampleRate),()=>Math.max(.004,(schwelle??0)*.6));let t0=0;
+    const tick=t=>{raf=requestAnimationFrame(tick);if(t-t0<60||t<sperre)return;t0=t;an.getFloatTimeDomainData(buf);if(lied){Kern.spektrum(buf);lang.getFloatTimeDomainData(weit);liedTakt(t/1000,ctx.sampleRate,buf,weit);}else if(reihe){Kern.spektrum(buf);balken(ctx.sampleRate);reiheTakt(t/1000,ctx.sampleRate,buf);}else L.takt(t/1000,buf);};raf=requestAnimationFrame(tick);
     strom.getTracks()[0].onended=stopp;$('mik').setAttribute('aria-pressed',true);$('mik').classList.add('an');$('melde').textContent='';}
   catch(e){gesperrt=true;if(reihe){reihe=null;$('reihe').textContent='Tonleiter';$('reihe').classList.remove('an');start();trommel();}const n=e?.name;if(strom)stopp();$('melde').textContent=n==='NotFoundError'?'Kein Mikrofon gefunden.':'Kein Mikrofon-Zugriff. Bitte in den Browser-Einstellungen für diese Seite erlauben oder unter „Mehr“ eine Aufnahme messen.';}
   $('mik').disabled=false;}
@@ -538,7 +538,7 @@ function planen(q){const Zl=q.L.zeilen,n=Zl.length,sig=Zl.map(z=>z.map(a=>a.i+':
   q.p=0;q.rep=0;q.k=0;q.fehl=0;q.fertig=q.pause=false;}
 const anf=q=>q.L.noten.findIndex(n=>n.l===q.plan[q.p].von),ende=q=>q.L.noten.length-[...q.L.noten].reverse().findIndex(n=>n.l===q.plan[q.p].bis);
 const jetzt=q=>q?.skala?{i:Math.min(10,q.skala.i)}:!q||q.pause||q.fertig?undefined:q.L.noten[q.k];
-function neuesLied(k){const L=liedMit(k),l={L,nr:L.id,langsam:lied?.langsam,ohr:null,offen:[],bilder:[],laut:[],tock:[],tonstark:[],letzte:null,letztT:-9};planen(l);return l;}
+function neuesLied(k){const L=liedMit(k),l={L,nr:L.id,langsam:lied?.langsam,ohr:null,gez:[],letzte:null,letztT:-9};planen(l);return l;}
 /* neues Stückchen: erst vorspielen, sonst zeigt der Schlägel, wo es losgeht */
 function anfang(){const q=lied;if(!q||q.eich||vorspiel||q.auf)return;if(q.plan[q.p].demo&&!q.rep&&q.gezeigt!==q.p){q.gezeigt=q.p;vorspielen();}else hand(300);}
 /* eine Liedzeile als Tierreihe; Breite wächst mit der Tonlänge, langer Ton = Balken */
@@ -559,7 +559,7 @@ function zeigLied(neu){$('kind').classList.toggle('auf',!!lied.auf);if(lied.auf)
   $('kvor').innerHTML=mal(vorspiel?'stopp':'play');$('kvor').setAttribute('aria-label',vorspiel?'Stopp':'Vorspielen');$('kvor').classList.toggle('an',!!vorspiel);hand(4000);}
 function weiter(){const q=lied,n=jetzt(q);if(!n)return;leucht(n.i);q.k++;q.fehl=0;if(q.k<ende(q)){zeigLied();return;}
   q.rep++;const p=q.plan[q.p];if(q.p===q.plan.length-1&&q.rep>=p.mal){q.fertig=true;(S.kann??={})[q.nr]=true;sichern();zeigLied(true);geschafft();return;}
-  q.pause=true;zeigLied(true);setTimeout(()=>{if(lied!==q||!q.pause)return;q.pause=false;if(q.rep>=p.mal){q.p++;q.rep=0;}q.k=anf(q);q.offen=[];zeigLied();anfang();},p.bis>p.von?1100:750);}
+  q.pause=true;zeigLied(true);setTimeout(()=>{if(lied!==q||!q.pause)return;q.pause=false;if(q.rep>=p.mal){q.p++;q.rep=0;}q.k=anf(q);zeigLied();anfang();},p.bis>p.von?1100:750);}
 /* Dynamik: x = Stärke im Vergleich zum Eichschlag; der Keil füllt sich von der Maus (leise) zum Elefanten (laut), dazu eine Welle auf der Trommel */
 function kraft(i,x,leise){const w=lied?.auf?Math.max(.02,Math.min(1,keilort(x))):null,v=Math.max(.06,Math.min(1,.62+.36*Math.log2(Math.max(.05,x))/1.6)),[a,b]=B[i];
   $('kpegel').getAnimations().forEach(q=>q.cancel());const u=w??v,o=leise?.4:1;$('kpegel').animate([{transform:'scaleX(0)',opacity:o},{transform:`scaleX(${u})`,opacity:o,offset:.12,easing:'ease-out'},{transform:`scaleX(${u})`,opacity:o,offset:.55},{transform:'scaleX(0)',opacity:o}],{duration:1500});if(leise)return;
@@ -570,21 +570,20 @@ function kraft(i,x,leise){const w=lied?.auf?Math.max(.02,Math.min(1,keilort(x)))
 /* Eichung ohne Worte: Psst (Ruhe messen), dreimal trommeln, Kuss, Liedbild, los */
 let eichung=null;
 const drei=n=>[0,1,2].map(k=>mal('stern').replace('<svg',`<svg class="${k<n?'da':''}"`)).join('');
-function eichPhase(p){const q=lied;if(!q)return;q.eich={phase:p,voll:0,t0:null,l:[],k:[],ruheL:0,ruheK:0,...(q.eich&&p!=='psst'?{ruheL:q.eich.ruheL,ruheK:q.eich.ruheK,l:q.eich.l,k:q.eich.k}:{})};$('eich').hidden=false;$('eich').dataset.phase=p;$('hand').innerHTML='';clearTimeout(handzeit);
+function eichPhase(p){const q=lied;if(!q)return;q.eich={phase:p,voll:0,t0:null,l:[]};if(p==='schlag')q.gez=[];$('eich').hidden=false;$('eich').dataset.phase=p;$('hand').innerHTML='';clearTimeout(handzeit);
   if(p==='psst'){sag('Kurz still sein');$('edrei').innerHTML='';$('ebild').innerHTML=`<svg viewBox="-14 -14 128 128"><circle cx="50" cy="50" r="56" fill="none" stroke="#4c0f1d" stroke-width="9"/><circle id="ering" cx="50" cy="50" r="56" fill="none" stroke="#9be29b" stroke-width="9" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" transform="rotate(-90 50 50)"/><g class="wiege">${MAL.psst}</g></svg>`;}
   if(p==='schlag'){sag('Dreimal trommeln');$('edrei').innerHTML=drei(0);$('ebild').innerHTML=`<svg class="plopp" viewBox="30 446 1403 1403"><g id="etrommel"><image href="${BILD}" x="50" y="466" width="1363" height="1363" clip-path="url(#rund)"/></g><g transform="translate(735 1150)"><g><animateTransform attributeName="transform" type="rotate" values="0 420 560;17 420 560;17 420 560;0 420 560" keyTimes="0;.45;.6;1" dur="1s" repeatCount="indefinite"/><path d="M40 70L420 560" stroke="#2a1218" stroke-width="84" stroke-linecap="round"/><path d="M40 70L420 560" stroke="#e9b872" stroke-width="52" stroke-linecap="round"/><circle r="128" fill="#2a1218"/><circle r="110" fill="#ff5a5f"/><circle cx="-34" cy="-40" r="28" fill="#fff" opacity=".7"/></g></g></svg>`;}
   if(p==='danke'){sag('Danke');$('ebild').innerHTML=`<svg class="plopp" viewBox="0 0 100 100">${MAL.kuss}</svg>`;setTimeout(()=>{if(lied!==q||q.eich?.phase!=='danke')return;if(q.nurDanke){q.nurDanke=false;q.eich=null;$('eich').hidden=true;$('edrei').innerHTML='';zeigAuf();}else eichPhase('los');},1500);}
   if(p==='los'){sag('Los geht es');$('edrei').innerHTML='';$('ebild').innerHTML=mal(q.L.bild).replace('<svg','<svg class="plopp"');setTimeout(()=>{if(lied===q&&q.eich?.phase==='los')eichEnde();},900);}}
-function eichEnde(){const q=lied;if(!q)return;q.eich=null;$('eich').hidden=true;q.offen=[];q.bilder=[];if(q.auf){q.muster=null;aufStart();return;}if(eichung){q.laut=[eichung.laut];q.tock=[eichung.tock];}zeigLied();anfang();}
-function eichSchlag(l,k){const c=lied.eich;c.l.push(l);c.k.push(k);$('edrei').innerHTML=drei(c.l.length);const x=Math.min(1.12,1.04+l*.4);$('etrommel').style.transformOrigin='731px 1147px';$('etrommel').animate([{transform:`scale(${x})`},{transform:'scale(1)'}],{duration:260,easing:'ease-out'});
-  if(c.l.length<3)return;const m=a=>a.slice().sort((x,y)=>x-y)[1],ohneOhr=!m(c.l);eichung={ruheL:c.ruheL,ruheK:c.ruheK,laut:ohneOhr?.08:m(c.l),tock:ohneOhr?0:m(c.k)};c.phase='warte';setTimeout(()=>{if(lied?.eich===c)eichPhase('danke');},450);}
+function eichEnde(){const q=lied;if(!q)return;q.eich=null;$('eich').hidden=true;q.gez=[];if(q.auf){aufStart();return;}zeigLied();anfang();}
+function eichSchlag(l){const c=lied.eich;c.l.push(l);$('edrei').innerHTML=drei(c.l.length);const x=Math.min(1.12,1.04+l*.05);$('etrommel').style.transformOrigin='731px 1147px';$('etrommel').animate([{transform:`scale(${x})`},{transform:'scale(1)'}],{duration:260,easing:'ease-out'});
+  if(c.l.length<3)return;/* mass: wie laut die Schläge hier im Vergleich zu den gemerkten Stärken ankommen; ohne Ohr wird vorsichtig geschätzt */eichung={mass:c.l.slice().sort((x,y)=>x-y)[1]||.5};c.phase='warte';setTimeout(()=>{if(lied?.eich===c)eichPhase('danke');},450);}
 function eichTakt(t,E){const c=lied.eich;c.t0??=t;
   /* der Ring füllt sich nur, solange es ruhig ist; nach acht Sekunden geht es trotzdem weiter */
-  if(c.phase==='psst'){const dt=t-(c.vor??t);c.vor=t;if(t-c.t0<.5)return;const ruhig=E.l<Math.max(.012,(c.leise??=E.l)*2.5)&&!E.length;c.leise=Math.min(c.leise,Math.max(E.l,.0005));if(ruhig){c.voll+=dt;c.ruheL=Math.max(c.ruheL,E.l);c.ruheK=Math.max(c.ruheK,E.k);}else c.voll=Math.max(0,c.voll-dt*1.5);
-    $('ering').style.strokeDashoffset=100-Math.min(1,c.voll/1.5)*100;if(c.voll>=1.5||t-c.t0>8){if(c.voll<1.5){c.ruheL=Math.max(c.ruheL,c.leise);}if(lied.nachPsst){eichung={ruheL:c.ruheL,ruheK:c.ruheK,laut:.08,tock:0};skalaStart();}else eichPhase('schlag');}return;}
-  if(c.phase==='schlag')for(const [z,l,k] of E)if(c.l.length<3&&(l>Math.max(.004,2.5*c.ruheL)||k>Math.max(.0015,3*c.ruheK))&&z-(c.z??-9)>.22){c.z=z;eichSchlag(Math.max(l,.004),k);}}
+  if(c.phase==='psst'){const dt=t-(c.vor??t);c.vor=t;if(t-c.t0<.5)return;const ruhig=E.l<Math.max(.012,(c.leise??=E.l)*2.5)&&!E.length;c.leise=Math.min(c.leise,Math.max(E.l,.0005));if(ruhig)c.voll+=dt;else c.voll=Math.max(0,c.voll-dt*1.5);
+    $('ering').style.strokeDashoffset=100-Math.min(1,c.voll/1.5)*100;if(c.voll>=1.5||t-c.t0>8){if(lied.nachPsst){eichung={mass:1};skalaStart();}else eichPhase('schlag');}return;}}
 /* wer auf das Bild tippt statt auf die Trommel, kommt mit drei Tippern auch weiter */
-$('eich').onpointerdown=e=>{e.preventDefault();const c=lied?.eich;if(c?.phase==='schlag'&&c.l.length<3)eichSchlag(0,0);};
+$('eich').onpointerdown=e=>{e.preventDefault();const c=lied?.eich;if(c?.phase==='schlag'&&c.l.length<3)eichSchlag(0);};
 $('maus').innerHTML=mal('maus');$('elefant').innerHTML=mal('elefant');
 function geschafft(){const q=lied,fertig=()=>lied===q&&q.fertig;sag('Geschafft!');$('kneu').classList.add('ruf');$('kwahl').classList.add('ruf');if(!spielt())$('mspiel').classList.add('ruf');
   $('regen').innerHTML=Array.from({length:26},(_,k)=>`<i style="left:${(k*37)%96}%;background:${['#ffc93c','#ff8fa3','#7fd0ff','#9be29b','#fffaf0'][k%5]};animation-delay:${(k*.11).toFixed(2)}s"></i>`).join('');
@@ -595,20 +594,20 @@ function getroffen(i,naheDran){const q=lied,n=jetzt(q);if(!n||vorspiel)return;if
 function stoppVor(){clearTimeout(vorspiel);vorspiel=0;}
 /* spielt das aktuelle Stückchen vor (beim Spielen das ganze Lied) */
 function vorspielen(){const q=lied;if(vorspiel){stoppVor();q.k=anf(q);zeigLied();hand(400);return;}if(q.fertig)planen(q);q.pause=false;q.k=anf(q);const e=ende(q),tempo=(spielt()?1:1.3)*(q.langsam?1.6:1);
-  const schritt=()=>{if(lied!==q)return;if(q.k>=e){vorspiel=0;q.k=anf(q);q.offen=[];q.letztT=performance.now()/1000;zeigLied();hand(400);return;}
+  const schritt=()=>{if(lied!==q)return;if(q.k>=e){vorspiel=0;q.k=anf(q);q.letztT=performance.now()/1000;zeigLied();hand(400);return;}
     const n=q.L.noten[q.k];ton(n.i,undefined,2.4,n.v??1);zeigLied();leucht(n.i,Math.max(350,n.d*60000/q.L.bpm*.8*tempo));vorspiel=setTimeout(()=>{q.k++;schritt();},n.d*60000/q.L.bpm*tempo);};
   vorspiel=1;zeigLied();vorspiel=setTimeout(schritt,350);}
-function waehle(k){stoppVor();if(location.hash!=='#lieder')location.hash='lieder';lied=neuesLied(k);klang??=new (window.AudioContext||window.webkitAudioContext)();klang.resume();S.lied=k;sichern();$('liste').close();$('eich').hidden=true;zeigLied();zeigMik();if(strom&&!eichung)eichPhase('psst');else{if(eichung){lied.laut=[eichung.laut];lied.tock=[eichung.tock];}if(strom||gesperrt)anfang();}
+function waehle(k){stoppVor();if(location.hash!=='#lieder')location.hash='lieder';lied=neuesLied(k);klang??=new (window.AudioContext||window.webkitAudioContext)();klang.resume();S.lied=k;sichern();$('liste').close();$('eich').hidden=true;zeigLied();zeigMik();if(strom&&!eichung)eichPhase('psst');else if(strom||gesperrt)anfang();
   if(!strom&&!gesperrt)mikro().then(()=>{zeigMik();if(lied&&strom)eichPhase('psst');else if(lied)anfang();});}
 function kindAuf(){if(reihe)reiheAus();vergl=null;wahl=null;start();trommel();$('kind').hidden=false;$('kbild').append($('trommel'));$('trommel').classList.add('lied');}
 /* ---------- Aufnehmen: frei trommeln, mit Rhythmus und Lautstärke mitschreiben, anhören, mit Bild speichern ----------
    Es werden nur Zungen, Zeitpunkte und Stärke notiert, kein Ton und keine Stimme. */
-function aufnahmeAuf(){if(!$('kind').hidden)return;kindAuf();lied={L:{id:'auf',bild:'rec',zeilen:[[]],noten:[],bpm:120},nr:'auf',auf:{an:false,band:[],alt:[],spiel:-1},ohr:null,offen:[],bilder:[],laut:[],tock:[],tonstark:[],letzte:null,letztT:-9};zeigMik();zeigLied();}
+function aufnahmeAuf(){if(!$('kind').hidden)return;kindAuf();lied={L:{id:'auf',bild:'rec',zeilen:[[]],noten:[],bpm:120},nr:'auf',auf:{an:false,band:[],alt:[],spiel:-1},ohr:null,gez:[],letzte:null,letztT:-9};zeigMik();zeigLied();}
 async function aufBereit(){const q=lied;if(q?.skala)skalaAus();klang??=new (window.AudioContext||window.webkitAudioContext)();klang.resume();if(!strom&&!gesperrt){await mikro();zeigMik();}if(lied!==q||!q)return;if(strom&&!eichung)eichPhase('psst');else aufStart();}
-function aufStart(){const a=lied?.auf;if(!a)return;stoppVor();a.spiel=-1;if(a.band.length)a.alt=a.band;a.band=[];a.an=true;a.t0=performance.now();lied.letzte=null;lied.offen=[];lied.letztT=performance.now()/1000;lied.still=null;sag('Aufnahme läuft');zeigAuf();}
+function aufStart(){const a=lied?.auf;if(!a)return;stoppVor();a.spiel=-1;if(a.band.length)a.alt=a.band;a.band=[];a.an=true;a.t0=performance.now();lied.letzte=null;lied.gez=[];lied.letztT=performance.now()/1000;sag('Aufnahme läuft');zeigAuf();}
 function aufHalt(){const a=lied?.auf;if(!a)return false;if(lied.skala)skalaAus();stoppVor();a.spiel=-1;const lief=a.an;a.an=false;if(!a.band.length&&a.alt.length&&lief)[a.band,a.alt]=[a.alt,[]];zeigAuf();return lief;}
 function aufNote(i,t,x){const a=lied.auf;if(!a?.an)return;leucht(i);a.band.push({i,t,v:Math.max(.25,Math.min(1.25,Math.max(.05,x)**.6))});if(a.band.length>=300||performance.now()-a.t0>3e5)aufHalt();else zeigAuf();}
-function zeigAuf(){const q=lied,a=q.auf,sk=q.skala;$('askala').innerHTML=mal('treppe');$('askala').classList.toggle('an',!!S.skala);$('askala').classList.toggle('laeuft',!!sk);$('kempf').value=Math.round(100*keilort(hoerAb()));
+function zeigAuf(){const q=lied,a=q.auf,sk=q.skala;$('askala').innerHTML=mal('treppe');$('askala').classList.toggle('an',!!skala());$('askala').classList.toggle('laeuft',!!sk);$('kempf').value=Math.round(100*keilort(hoerAb()));
   const W=$('kzeile').clientWidth-16,n=Math.max(4,Math.floor(W/54)),e=a.spiel>=0?Math.min(a.band.length,Math.max(n,a.spiel+Math.ceil(n/2))):a.band.length;
   $('kzeile').innerHTML=a.band.slice(Math.max(0,e-n),e).map((x,k)=>icon(x.i,Math.round(26+22*Math.min(1,x.v))).replace('<svg',`<svg class="${Math.max(0,e-n)+k===a.spiel?'spielt':''}" style="border-radius:50%;background:#1b181b;flex:none"`)).join('');
   if(sk)$('kzeile').innerHTML=Z.map((_,i)=>icon(i,Math.floor((W-50)/11)).replace('<svg',`<svg style="border-radius:50%;background:#1b181b;flex:none;opacity:${i<sk.i?1:i===sk.i?1:.3}${i===sk.i?';box-shadow:0 0 0 4px var(--gelb)':''}"`)).join('');
@@ -631,105 +630,77 @@ $('aweg').onclick=()=>{const a=lied.auf;aufHalt();[a.band,a.alt]=[a.band.length?
 function liederAuf(){if(!$('kind').hidden)return;kindAuf();
   lied=neuesLied(S.lied??0);zeigMik();zeigLied();clearTimeout(handzeit);$('liste').showModal();zeigSongs();}
 function liederZu(){stoppVor();lied=null;eichung=null;$('eich').hidden=true;hand(0);$('liste').close();$('eltern').close();$('eigen').close();$('bildwahl').close();$('kind').hidden=true;$('kind').classList.remove('auf');$('bild').append($('trommel'));$('trommel').classList.remove('lied');start();trommel();if(!strom)balken(null);}
-/* ---------- Freies Trommeln erkennen ----------
-   Jede Zunge hat ein Klangmuster aus 18 Pegeln: 11 Grundtöne und die Oberoktaven der sieben höheren Zungen. Nach einem Schlag wird gemessen,
-   wo der Klang vom normalen Ausklingen abweicht, und das Muster gesucht, das am besten dazu passt. So wird eine schwache hohe Zunge auch dann erkannt,
-   wenn die gleiche Zunge eine Oktave tiefer mitschwingt. Ohne Tonleiter gilt ein Vorgabemuster, mit Tonleiter das gemessene. */
-const keilort=x=>(Math.log2(Math.max(.01,x))+4.64)/5.64,hoerAb=()=>S.empf??.1,STAERKEN=Array.from({length:24},(_,k)=>.03*1.215**k);
-const vorgabe=(L,K)=>({T:Z.map((z,i)=>{const g=.4**(i/10)*.8*L,a=Array(18).fill(.05*g);a[i]=g;Z.forEach((y,j)=>{if(y[2]===z[2]+12)a[j]=.4*g;if(y[2]===z[2]-12)a[j]=.3*g;});if(i>3)a[i+7]=.4*g;return a;}),k:Z.map(()=>K),lam:[...Z.map((_,i)=>1.2+.15*i),...Array(7).fill(2.5)],km:K,form:.4,ant:.06});
-function muster(){const L=eichung?.laut??.08,K=eichung?.tock||.4*L,m=S.skala;if(!m)return vorgabe(L,K);
-  const c=Math.max(.2,Math.min(5,eichung?.tock?eichung.tock/m.km:L/m.lm));return {T:m.T.map(a=>a.map(x=>x*c)),k:m.k.map(x=>x*c),lam:m.lam,km:m.km*c,form:.25,ant:.03};}
-const abweichung=(p,na,lam)=>p[1].map((v,j)=>Math.max(...na.map(b=>Math.abs(b[1][j]-v*Math.exp(-lam[j]*(b[0]-p[0]))))));
-function passt(s,vor,k,M,darf){let best=[1e9,0,0];M.T.forEach((T,i)=>{if(darf&&!darf[i])return;const w=Math.max(.05,k/M.k[i]);for(const A of STAERKEN){let q=k?Math.log(A/w)**2:0;const h=(M.ant*A*Math.max(...T))**2;
-  for(let j=0;j<s.length;j++){const p=A*T[j],g=64e-8+(.12*vor[j])**2+(M.form*p)**2+(.7*Math.min(vor[j],p))**2+h;q+=6*Math.log1p((s[j]-p)**2/g/6)+.3*Math.log(g);}
-  if(q<best[0])best=[q,i,A];}});return best;}
-/* Bild kurz vor dem Schlag und die Bilder danach, bis zum nächsten Schlag */
-const umSchlag=(B0,z,bis)=>{const p=B0.filter(b=>b[0]<=z).at(-1)??B0[0],na=B0.filter(b=>b[0]>z+.06&&b[0]<=Math.max(z+.15,Math.min(z+.36,bis)));return [p,na.length?na:B0.slice(-1)];};
-/* Klangschärfe: Eine Zunge klingt als schmale, ruhige Linie im Spektrum, Sprache gleitet und macht breite Berge.
-   Gemessen wird, wie viele dB die Spitze bei der Zunge über ihren Flanken (7 bis 10 Hz daneben) liegt: Zunge meist über 20, Sprache meist unter 8. */
-const SCHARF=10,SCHLAG=6,dB=x=>10*Math.log10(x+1e-14);
-function linie(G,f,h,spanne){const c=f/h;let m=0,o=Math.round(c);for(let b=Math.floor(c*2**(-spanne/1200));b<=Math.ceil(c*2**(spanne/1200));b++){const g=G(b);if(g>m){m=g;o=b;}}
-  let u=0,v=0;for(let d=5;d<8;d++){u+=G(o-d)/3;v+=G(o+d)/3;}return {p:m,q:dB(m)-dB(Math.max(u,v))};}
-/* je Zunge: Linie nach dem Schlag, Linie im Zuwachs seit vorher */
-function linien(q,z,tn,sr){const h=sr/(2*Kern.N),v=(q.spek.filter(s=>s[0]<=z).at(-1)??q.spek[0])[1],n=(q.spek.filter(s=>s[0]<=tn).at(-1)??q.spek.at(-1))[1];
-  return Z.map((_,i)=>{const f=S.skala?.f?.[i]??S.w[i]??(S.ton==null?S.ref*2**(((q.okt??60)+(S.pc??0)+Z[i][2]-69)/12):echt(i)),sp=S.skala?.f?.[i]||S.w[i]?20:50,a=linie(b=>n[b]**2,f,h,sp),b=linie(b=>Math.max(0,n[b]**2-v[b]**2),f,h,sp),c=linie(b=>v[b]**2,f,h,sp);return {q:a.q,zu:b.q,mehr:a.p/(c.p+1e-14)};});}
-/* Neuer Schlag oder nur Nachklang? Das Fenster wird am Schlag z geteilt. Der Klang davor wird phasengenau weitergerechnet und vom Klang danach abgezogen:
-   Übrig bleibt nur, was neu ist. Auch das muss bei einer Zunge eine schmale Linie sein. Ergebnis je Zunge: [neue Stärke, dB über den Flanken] */
-function sprung(buf,sr,t,z,F,lam){const n=buf.length,teil=Math.round(n-(t-z)*sr),a0=Math.max(0,teil-Math.round(.008*sr)),b0=Math.min(n,teil+Math.round(.014*sr)),L=Math.min(a0,n-b0);if(L<.09*sr)return null;
-  const A=a0-L,B=b0,stueck=(o,f)=>{const w=2*Math.PI*f/sr,c=Math.cos(w),s=-Math.sin(w),hc=Math.cos(2*Math.PI/(L-1)),hs=Math.sin(2*Math.PI/(L-1));let x=Math.cos(w*o),y=-Math.sin(w*o),u=1,v=0,X=0,Y=0;
-    for(let i=0;i<L;i++){const g=buf[o+i]*(.5-.5*u);X+=g*x;Y+=g*y;let p=x*c-y*s;y=x*s+y*c;x=p;p=u*hc-v*hs;v=u*hs+v*hc;u=p;}return [X*4/L,Y*4/L];};
-  return F.map((f,i)=>{const g=d=>{const p=stueck(A,f+d),q=stueck(B,f+d),k=Math.exp(-lam[i]*(B-A)/sr);return Math.hypot(q[0]-p[0]*k,q[1]-p[1]*k);},m=g(0),d=Math.max(10,1.9*sr/L);return [m,20*Math.log10((m+1e-7)/(Math.max(g(-d),g(d))+1e-7))];});}
-/* tatsächliche Lage der Linie je Zunge im aktuellen Spektrum */
-const lagen=(q,sr)=>{const n=q.spek.at(-1)[1],h=sr/(2*Kern.N);return Z.map((_,i)=>{const f0=S.skala?.f?.[i]??S.w[i],f=f0??(S.ton==null?S.ref*2**(((q.okt??60)+(S.pc??0)+Z[i][2]-69)/12):echt(i)),sp=f0?14:55;let o=0;for(let b=Math.floor(f/h*2**(-sp/1200));b<=Math.ceil(f/h*2**(sp/1200));b++)if(!o||n[b]>n[o])o=b;
-  const a=dB(n[o-1]**2),b=dB(n[o]**2),c=dB(n[o+1]**2),x=a-2*b+c;return h*(o+(x<0?Math.max(-.5,Math.min(.5,(a-c)/(2*x))):0));});};
-function aufTakt(t,E,e,sr,buf){const q=lied;q.bilder.push([t,e]);while(t-q.bilder[0][0]>1.7)q.bilder.shift();if(q.skala){skalaTakt(t,E,e,sr);return;}
-  const M=q.muster??=muster(),S0=hoerAb(),fein=Math.max(.35,Math.min(1,S0/.2)),minL=Math.max(.003*fein,1.8*(eichung?.ruheL??.003)),minT=Math.max(.0008*fein,2*(eichung?.ruheK??.0008)),tock=eichung?.tock?Math.min(.13,.5*S0)*M.km:0;
-  for(const [z,l,k] of E)if((l>=minL||k>=minT)&&z-q.letztT>.12&&z-(q.offen.at(-1)?.[0]??-9)>.045)q.offen.push([z,l,k]);
-  for(const o of q.offen)if(!o[3]&&t>=o[0]+.155)o[3]=sprung(buf,sr,t,o[0],lagen(q,sr),M.lam);
-  /* dicht folgende Anschläge (Silbe und Schlag) werden einzeln geprüft; gewartet wird bis zum nächsten deutlich späteren */
-  const danach=z=>q.offen.find(o=>o[0]-z>=.15)?.[0];
-  while(q.offen.length&&(t>=q.offen[0][0]+.36||q.offen[0][3]&&danach(q.offen[0][0]))){const [z,l,k,sp]=q.offen.shift();if(z-q.letztT<.12)continue;const [p,na]=umSchlag(q.bilder,z,danach(z)??1e9),X=linien(q,z,na.at(-1)[0],sr);
-    /* erlaubt ist eine Zunge nur mit scharfer Linie und scharfem neuem Anteil; folgt der nächste Schlag zu schnell zum Nachmessen, zählt der Tock */
-    const darf=X.map((x,i)=>x.q>=SCHARF&&(sp?sp[i][1]>=SCHLAG:x.mehr>1.5||k>=tock&&tock>0));if(!darf.includes(true))continue;
-    const [,i,A]=passt(abweichung(p,na,M.lam),p[1],k,M,darf);window.LOG?.push({z,i,A,kr:k/M.km,l,q:X[i].q,zu:X[i].zu,mehr:X[i].mehr,st:sp?sp[i][0]/(A*M.T[i][i]):-1,sq:sp?sp[i][1]:-99});if(sp&&sp[i][0]<.3*A*M.T[i][i])continue;if(A<S0){kraft(i,A,true);continue;}q.letztT=z;q.letzte=i;q.still=null;kraft(i,A);aufNote(i,z,A);if(!q.auf.an)return;}
-  /* sehr sanfter Schlag ohne hörbaren Anschlag: eine neue scharfe Linie taucht auf und bleibt stehen */
-  if(q.offen.length||t-q.letztT<.5){q.still=null;return;}
-  const c=q.still,na=q.bilder.filter(b=>b[0]>t-.13),p=c?.p??q.bilder.filter(b=>b[0]<=t-.36).at(-1);if(!p||p[0]<q.letztT+.38)return;
-  const X=linien(q,p[0],t,sr),darf=X.map(x=>x.q>=SCHARF+4&&x.mehr>2.5);if(!darf.includes(true)){q.still=null;return;}
-  const [,i,A]=passt(abweichung(p,na,M.lam),p[1],0,M,darf);if(A<S0||c&&c.i!==i){q.still=null;return;}
-  if(!c){const sp=sprung(buf,sr,t,t-.17,lagen(q,sr),M.lam);if(sp&&sp[i][1]>=8&&sp[i][0]>.3*A*M.T[i][i])q.still={i,p,t};}else if(t-c.t>.12){q.still=null;q.letztT=t-.2;q.letzte=i;kraft(i,A);aufNote(i,c.t-.2,A);}}
-/* Tonleiter von tief nach hoch: jede Zunge einmal anschlagen, ihr Muster, ihr Tock und ihr Ausklingen werden gemerkt */
+/* ---------- Schläge erkennen: ein Wächter je Zunge ----------
+   Eine Zunge klingt als schmale, ruhige Nadel im Spektrum, Sprache gleitet und macht breite Berge. Der Wächter hört nur auf die Tonhöhe seiner Zunge.
+   Für jeden Zeitpunkt rechnet er den Klang davor phasengenau weiter und zieht ihn vom Klang danach ab. Übrig bleibt, was neu ist (u).
+   Ein Schlag ist es, wenn das Neue stark genug ist (A), schmal ist (q: dB über den Flanken), den Nachklang deutlich übertrifft (r)
+   und danach als Nadel stehen bleibt (nadel). Ein lauter Anschlag ist nicht nötig, der Gummischlägel macht oft keinen.
+   Grundstärken und Ausklingen je Zunge stammen aus einer Aufnahme der echten Trommel, die Tonleiter ersetzt sie durch eigene Werte. */
+const BLK=.005,FEN=28,LUFT=2,NAD=54,GRUND=[.09,.065,.2,.32,.19,.29,.22,.155,.15,.028,.02],KLINGT=[2,1.4,1,2.7,2.8,1.6,1.7,1.9,1.5,2,1.1];
+const keilort=x=>(Math.log2(Math.max(.01,x))+4.64)/5.64,hoerAb=()=>S.empf??.1,skala=()=>S.skala?.g?S.skala:null,staerke=()=>skala()?.g??GRUND,dB=x=>20*Math.log10(x+1e-9);
+const huegel=n=>{const w=Array.from({length:n},(_,i)=>.5-.5*Math.cos(2*Math.PI*(i+1)/(n+1))),s=w.reduce((a,b)=>a+b);return w.map(x=>x/s);},WF=huegel(FEN),WN=huegel(NAD);
+/* Klang um die Frequenz f als langsame Kurve: ein Wert je 5 ms, jeder über 10 ms gemittelt */
+let halb=[];
+function basisband(x,sr,f){const B=Math.round(sr*BLK),n=Math.floor(x.length/B)-1,o=x.length-(n+1)*B,X=new Float64Array(n),Y=new Float64Array(n),w=2*Math.PI*f/sr,c=Math.cos(w),d=-Math.sin(w);
+  if(halb.length!==B)halb=Array.from({length:B},(_,i)=>(.5-.5*Math.cos(Math.PI*(i+.5)/B))*2/B);let u=1,v=0;
+  for(let b=0,j=o;b<=n;b++){let p=0,q=0,P=0,Q=0;for(let i=0;i<B;i++,j++){const g=x[j],a=g*u,e=g*v,h=halb[i];p+=a*h;q+=e*h;P+=a;Q+=e;const m=u*c-v*d;v=u*d+v*c;u=m;}
+    if(b<n){X[b]+=p;Y[b]+=q;}if(b){X[b-1]+=P*2/B-p;Y[b-1]+=Q*2/B-q;}}
+  const S0={n,B,o,0:[X,Y]};S0.neben=h=>S0[h]??=(()=>{const A=new Float64Array(n),E=new Float64Array(n);for(let k=0;k<n;k++){const a=-2*Math.PI*h*k*B/sr,c=Math.cos(a),s=Math.sin(a);A[k]=X[k]*c-Y[k]*s;E[k]=X[k]*s+Y[k]*c;}return [A,E];})();
+  S0.mittel=(W,a,h=0)=>{const [A,E]=S0.neben(h);let p=0,q=0;for(let m=0;m<W.length;m++){p+=W[m]*A[a+m];q+=W[m]*E[a+m];}return [p,q];};return S0;}
+/* Tonhöhe je Zunge: in dieser Sitzung gelernt, sonst Tonleiter, Stimmgerät oder Sollton. Eine scharfe Linie dicht daneben gilt mehr; gesucht wird bei gemessenen
+   Zungen nur ganz eng, damit die Suche nicht der Stimme hinterherläuft. Ist nichts gemessen, zeigen die schon gelernten Zungen, wie viel die ganze Trommel daneben liegt. */
+const tonF=[],CENT=(a,b)=>1200*Math.log2(a/b),bekannt=i=>{const k=skala(),w=S.w[i]??null;return k&&k.f?.[i]&&(k.w?.[i]??null)===w?k.f[i]:w;},gelernt=i=>tonF[i]&&tonF[i].w===S.w[i]?tonF[i].f:null;
+function tonlagen(sr,okt,lern=true){const n=Kern.bild(),h=sr/(2*Kern.N),soll=i=>S.ton==null?S.ref*2**((okt+(S.pc??0)+Z[i][2]-69)/12):echt(i),d=Z.map((_,i)=>gelernt(i)&&CENT(gelernt(i),soll(i))).filter(c=>c!=null&&Math.abs(c)<80).sort((a,b)=>a-b),m=d.length?d[d.length>>1]:0;
+  return Z.map((_,i)=>{const l=lern&&gelernt(i);if(l)return l;const f0=bekannt(i),f=f0??soll(i)*2**(m/1200),sp=f0?9:d.length?30:55,u=Math.floor(f/h*2**(-sp/1200)),v=Math.ceil(f/h*2**(sp/1200));let o=u;for(let b=u;b<=v;b++)if(n[b]>n[o])o=b;
+    if(n[o-1]>n[o]||n[o+1]>n[o]||!(n[o]>3*Math.max(n[o-6],n[o+6])))return f;const a=dB(n[o-1]),b=dB(n[o]),c=dB(n[o+1]),x=a-2*b+c;return h*(o+(x<0?Math.max(-.5,Math.min(.5,(a-c)/(2*x))):0));});}
+/* alle Stellen, an denen bei einer Zunge etwas Neues dazukommt */
+function kandidaten(x,sr,t,F,G,ab){const P=[];P.U=[];P.G=G;F.forEach((f,i)=>{const s=basisband(x,sr,f),{n,B,o}=s,D=FEN+2*LUFT-1,g=[],k0=FEN+LUFT-1,k1=n-LUFT-FEN,zeit=k=>t-(x.length-o-(k+1)*B)/sr,rest=Math.exp(-KLINGT[i]*D*B/sr);for(let a=0;a<=n-FEN;a++)g.push(s.mittel(WF,a));
+  const u=[];for(let k=k0;k<=k1;k++){const p=g[k-LUFT-FEN+1],q=g[k+LUFT];u[k]=Math.hypot(q[0]-p[0]*rest,q[1]-p[1]*rest);}
+  P.U[i]=u;for(let k=k0+12;k<=k1-6;k++){if(u[k]<.4*ab*G[i]||zeit(k)<=0)continue;let m=true;for(let j=k-12;j<=Math.min(k1,k+12)&&m;j++)m=u[j]<=u[k];if(!m)continue;
+    const fl=[-14,14].map(h=>{const p=s.mittel(WF,k-LUFT-FEN+1,h),q=s.mittel(WF,k+LUFT,h);return Math.hypot(q[0]-p[0]*rest,q[1]-p[1]*rest);}),vor=Math.hypot(...g[k-LUFT-FEN+1]);let nadel=null;
+    for(const v of [0,8,16])if(k+v+LUFT+NAD<=n){const e=h=>Math.hypot(...s.mittel(WN,k+v+LUFT,h));nadel=Math.max(nadel??-99,dB(e(0))-dB(Math.max(e(-11),e(11))));}
+    P.push({i,k,z:zeit(k),u:u[k],A:u[k]/G[i],q:dB(u[k])-dB(Math.max(...fl)),r:u[k]/(vor+1e-9),nadel,s,f});}});return P;}
+/* klare Fälle zählen sofort (nach 0,18 s), der Rest erst, wenn die Nadel stehen bleibt (nach 0,28 s). Klingt die Zunge noch laut, sind die Regeln strenger. */
+const klar=p=>p.q>=15&&p.r>=3&&p.A>=.3,bleibt=p=>p.nadel!=null&&p.nadel>=10&&p.q>=(p.A<.3?7:3.5)&&p.r>=1.5,nochmal=p=>p.nadel!=null&&p.nadel>=18&&p.q>=14&&p.r>=.6&&p.A>=.35;
+/* Spritzer: im selben Augenblick ist eine andere Zunge viel lauter dazugekommen, oder es ist nur der Oberton der gleichen Zunge eine Oktave tiefer */
+const spritzer=(p,P)=>P.U.some((u,i)=>{if(i===p.i)return false;let m=0;for(let k=p.k-18;k<=p.k+18;k++)m=Math.max(m,u[k]??0);const v=m/p.u;return v>15||v>4&&p.q<12||v>2&&Z[i][2]===Z[p.i][2]-12&&m>.2*P.G[i];});
+const zaehlt=(p,q)=>klar(p)||bleibt(p)||nochmal(p)&&!q.gez?.some(g=>g.i===p.i&&Math.abs(g.z-p.z)<.28);
+function wache(q,t,sr,x,ab,mass=1,okt=S.okt??72,lern=true){const P=kandidaten(x,sr,t,tonlagen(sr,okt,lern),staerke().map(g=>g*mass),ab);
+  const gez=q.gez??=[],treffer=[],offen=p=>p.z>(q.ab??0)&&p.z>q.letztT&&!gez.some(g=>g.i===p.i?Math.abs(g.z-p.z)<.14:!g.stumm&&Math.abs(g.z-p.z)<.09);
+  for(const p of P.filter(p=>zaehlt(p,q)).sort((a,b)=>b.A-a.A)){if(!offen(p))continue;if(spritzer(p,P)){if(p.nadel!=null)gez.push({...p,stumm:true,fertig:true});continue;}if(p.A<ab){if(!P.some(o=>o.A>=ab&&Math.abs(o.z-p.z)<.1)){gez.push(p);if(q.auf)kraft(p.i,p.A,true);}continue;}
+    if(p.nadel==null&&P.some(o=>o.A>p.A&&Math.abs(o.z-p.z)<.07))continue;gez.push(p);treffer.push(p);p.auch=P.filter(o=>o!==p&&Math.abs(o.z-p.z)<.07&&bleibt(o));}
+  if(lern)lerne(q,t,sr,x);while(gez.length&&t-gez[0].z>2)gez.shift();return treffer.sort((a,b)=>a.z-b.z);}
+/* genaue Tonhöhe aus der Drehung der Phase zwischen zwei Fenstern nach dem Schlag; gelernt wird nur aus klaren Schlägen */
+function lerne(q,t,sr,x){for(const g of q.gez){if(g.fertig||t-g.z<.33)continue;g.fertig=true;if(g.A<.4||g.q<12)continue;if(q.gez.some(o=>o!==g&&o.i===g.i&&o.z>g.z&&o.z<g.z+.32))continue;const s=basisband(x,sr,g.f),k=Math.round((x.length-s.o-(t-g.z)*sr)/s.B)-1+LUFT+2;if(k<0||k+26+FEN>s.n)continue;
+  const a=s.mittel(WF,k),b=s.mittel(WF,k+26),w=Math.atan2(b[1]*a[0]-b[0]*a[1],b[0]*a[0]+b[1]*a[1]),d=w/(2*Math.PI*26*s.B/sr);if(Math.abs(d)>1.5||bekannt(g.i)&&Math.abs(CENT(g.f+d,bekannt(g.i)))>10||Math.hypot(...b)<.3*Math.hypot(...a))continue;const v=tonF[g.i],neu=g.f+d;tonF[g.i]={w:S.w[g.i],f:v&&v.w===S.w[g.i]&&Math.abs(v.f-neu)<2?v.f*.6+neu*.4:neu};}}
+/* Tonleiter von tief nach hoch: jede Zunge einmal anschlagen, ihre Stärke und genaue Tonhöhe werden gemerkt */
 async function skalaAn(){const q=lied;if(q.skala){skalaAus();return;}aufHalt();klang??=new (window.AudioContext||window.webkitAudioContext)();klang.resume();if(!strom&&!gesperrt){await mikro();zeigMik();}if(lied!==q)return;
   if(!strom){sag('Dafür wird das Mikrofon gebraucht');for(const b of [$('askala'),$('amik')]){b.classList.remove('nein');void b.offsetWidth;b.classList.add('nein');}return;}
   if(eichung)skalaStart();else{q.nachPsst=true;eichPhase('psst');}}
-function skalaStart(){const q=lied,neu=q.nachPsst;q.nachPsst=false;q.eich=null;$('eich').hidden=true;q.offen=[];q.bilder=[];q.skala={i:0,neu,T:[],f:[],l:[],k:[],lam:vorgabe(1,1).lam,ab:performance.now()/1000+.35,z:null,alt:null};sag('Tonleiter: schlag das leuchtende Tier an');zeigAuf();hand(1500);}
-function skalaAus(){const q=lied;if(!q?.skala)return;if(q.skala.neu)eichung=null;q.skala=null;q.muster=null;q.offen=[];hand(0);clearTimeout(handzeit);$('hand').innerHTML='';zeigAuf();}
-function skalaWeiter(ab){const c=lied.skala;c.i++;c.z=null;c.ab=ab;zeigAuf();if(c.i<11)hand(3500);else{clearTimeout(handzeit);$('hand').innerHTML='';}}
-function skalaTakt(t,E,e,sr){const q=lied,c=q.skala,i=c.i,B0=q.bilder;
-  /* Ausklingen der vorigen Zunge */
-  const klingt=()=>{const a=c.alt;c.alt=null;const bis=Math.min(t,c.z?c.z[0]:1e9,a.z+1.1);for(const j of a.i>3?[a.i,a.i+7]:[a.i]){const P=B0.filter(b=>b[0]>a.z+.42&&b[0]<bis).map(b=>[b[0],Math.log(Math.max(1e-7,b[1][j]))]);if(P.length<4)continue;const x=P.reduce((s,p)=>s+p[0],0)/P.length,y=P.reduce((s,p)=>s+p[1],0)/P.length;c.lam[j]=Math.max(.3,Math.min(7,-P.reduce((s,p)=>s+(p[0]-x)*(p[1]-y),0)/P.reduce((s,p)=>s+(p[0]-x)**2,0)));}};
-  if(!c.z&&i<11){for(const [z,l,k] of E)if(z>c.ab&&(l>1.5*eichung.ruheL||k>1.6*eichung.ruheK)){c.z=[z,l,k];break;}
-    /* kein Tock gehört, aber die gesuchte Zunge klingt plötzlich */
-    if(!c.z&&t>c.ab+.6){const v=B0.filter(b=>b[0]<t-.3&&b[0]>t-1.3).map(b=>b[1][i]);if(v.length>5&&e[i]>2.5*Math.max(...v))c.z=[t-.2,0,0];}}
-  if(c.alt&&(c.z||t>c.alt.z+1.1))klingt();
-  if(c.z&&t>=c.z[0]+.36){const [z,l,k]=c.z,[p,na]=umSchlag(B0,z,1e9),s=abweichung(p,na,c.lam);
-    if(i===0&&S.ton==null){const hz=440*2**(((S.pc??0)+Z[0][2]+60-69)/12);let best=null;for(const o of [48,60,72]){const x=Math.max(...Kern.kurve(hz*2**((o-60)/12),55,13,sr));if(!best||x>best[1]+6)best=[o,x];}if(best[0]!==q.okt){q.okt=S.okt=best[0];sichern();q.bilder=[];c.z=null;c.ab=t+.2;return;}}
-    if(!(s[i]>.2*Math.max(...s)||s[i]>3*p[1][i])){c.z=null;c.ab=z+.2;return;}
-    c.T[i]=s.map((x,j)=>j===i||j===i+7?x:Math.max(0,x-.15*p[1][j]));c.l[i]=l;c.k[i]=k;c.f[i]=tonhoehe(i,sr);c.alt={i,z};leucht(i,600);kraft(i,1);skalaWeiter(z+.3);}
-  if(c.i>10&&!c.alt)skalaFertig();}
-/* genaue Tonhöhe der eben angeschlagenen Zunge aus dem aktuellen Spektrum (Parabel durch die Spitze) */
-function tonhoehe(i,sr){const q=lied,h=sr/(2*Kern.N),f=S.w[i]??(S.ton==null?S.ref*2**(((q.okt??60)+(S.pc??0)+Z[i][2]-69)/12):echt(i)),n=q.spek.at(-1)[1];let o=0;for(let b=Math.floor(f/h*2**(-55/1200));b<=Math.ceil(f/h*2**(55/1200));b++)if(!o||n[b]>n[o])o=b;const a=dB(n[o-1]**2),b=dB(n[o]**2),c=dB(n[o+1]**2);return h*(o+(a===c?0:(a-c)/(2*(a-2*b+c))));}
-function skalaFertig(){const q=lied,c=q.skala,m=a=>{const b=a.filter(x=>x>0).sort((x,y)=>x-y);return b[b.length>>1];},da=c.T.map((T,i)=>T?i:-1).filter(i=>i>=0);
-  if(da.length<6){skalaAus();return;}
-  const lm=m(c.l)??eichung.laut,km=m(c.k)??.4*lm,V=vorgabe(lm,km),g=m(da.map(i=>c.T[i][i]/V.T[i][i])),r=x=>+x.toPrecision(3);
-  S.skala={T:Z.map((_,i)=>(c.T[i]??V.T[i].map(x=>x*g)).map(r)),k:Z.map((_,i)=>r(Math.max(.3*km,c.k[i]||km))),lam:c.lam.map(r),lm:r(lm),km:r(km),f:Z.map((_,i)=>c.f[i]?+c.f[i].toFixed(2):null)};sichern();
-  eichung={...eichung,laut:lm,tock:km};q.skala=null;q.muster=null;q.offen=[];zeigAuf();q.nurDanke=true;eichPhase('danke');$('edrei').innerHTML=drei(3);}
-/* Mithören: ein Schlag (plötzlich lauter) -> welche Zunge ist am stärksten dazugekommen? */
-function liedTakt(t,sr,buf){const q=lied;q.ohr??=Kern.tockohr(sr,q.auf?()=>q.skala?.4:Math.max(.35,Math.min(1,hoerAb()/.2)):undefined,()=>q.skala||q.eich?.16:.06);const E=q.ohr(buf,t),n=q.auf?(q.auf.an||q.skala?{i:-1}:undefined):jetzt(q);if(q.auf&&S.ton==null)q.okt??=S.okt??60;if(q.eich){eichTakt(t,E);return;}if(vorspiel||!n){q.offen=[];return;}
-  const f=i=>S.ton==null?S.ref*2**(((q.okt??60)+(S.pc??0)+Z[i][2]-69)/12):echt(i),e=Z.map((_,i)=>10**(Math.max(...Kern.kurve(f(i),55,13,sr))/20));
-  (q.spek??=[]).push([t,Kern.bild()]);while(t-q.spek[0][0]>1.2)q.spek.shift();
-  if(q.auf){for(let i=4;i<11;i++)e.push(10**(Math.max(...Kern.kurve(2*f(i),40,9,sr))/20));aufTakt(t,E,e,sr,buf);return;}
-  q.bilder.push([t,e]);while(t-q.bilder[0][0]>1)q.bilder.shift();
-  const mitte=(a,v)=>{const b=a.slice(-7).sort((x,y)=>x-y);return b.length?b[b.length>>1]:v;},minL=Math.max(.003,1.8*(eichung?.ruheL??.003),mitte(q.laut,0)*.1),minT=Math.max(.0008,2*(eichung?.ruheK??.0008),mitte(q.tock,0)*.07);
-  for(const [z,l,k] of E)if((l>=minL||k>=minT)&&z-q.letztT>.12)q.offen.push([z,l,k]);
-  /* kein Schlag gehört, aber eine andere Zunge ist deutlich dazugekommen */
-  if(!q.offen.length&&t-q.letztT>.5&&q.tonstark.length){const v=q.bilder.find(b=>t-b[0]<=.3)?.[1];if(v){const d=e.map((x,i)=>x-v[i]),m=Math.max(...d),z=d[n.i];if(m>.3*mitte(q.tonstark,1)&&m>.3*Math.max(...v)||z>.1*mitte(q.tonstark,1)&&z>.6*v[n.i]&&z>.6*m)q.offen.push([t-.2,0,0]);}}
-  /* dieselbe Zunge noch einmal, ganz weich: ihr Ton schwillt wieder an, statt weiter zu verklingen */
-  if(!q.offen.length&&q.letzte===n.i&&t-q.letztT>.42&&q.tonstark.length){const v=Math.min(...q.bilder.filter(b=>b[0]>q.letztT+.25&&b[0]<t-.05).map(b=>b[1][n.i]));if(isFinite(v)&&e[n.i]>1.25*v&&e[n.i]>.12*mitte(q.tonstark,1))q.offen.push([t-.2,0,0]);}
-  for(const o of q.offen)if(!o[3]&&t>=o[0]+.155)o[3]=sprung(buf,sr,t,o[0],lagen(q,sr),S.skala?.lam??vorgabe(1,1).lam);
-  while(q.offen.length&&(t>=q.offen[0][0]+.2||q.offen.length>1)){const [z,l,k,sp]=q.offen.shift(),vor=(q.bilder.filter(b=>b[0]<=z).at(-1)??q.bilder[0])[1],nach=q.bilder.filter(b=>b[0]>z+.06).map(b=>b[1]);if(!nach.length)continue;
-    const auf=vor.map((v,i)=>Math.max(...nach.map(b=>b[i]))-v),ziel=jetzt(q)?.i;if(ziel==null)break;
-    const merke=i=>{if(l)q.laut.push(l);if(k)q.tock.push(k);if(auf[i]>0)q.tonstark.push(auf[i]);q.letzte=i;q.kraft=l?l/(eichung?.laut??mitte(q.laut,l)):auf[i]/mitte(q.tonstark,1);};
-    /* noch nie gemessen: die Oktave ergibt sich aus dem ersten passenden Schlag */
-    if(S.ton==null&&q.okt==null){const hz=440*2**(((S.pc??0)+Z[ziel][2]+60-69)/12);let best=null;for(const o of [48,60,72]){const p=Math.max(...Kern.kurve(hz*2**((o-60)/12),55,13,sr));if(!best||p>best[1]+6)best=[o,p];}const h=sr/(2*Kern.N),g=hz*2**((best[0]-60)/12)/h,n=q.spek.at(-1)[1];let o=0;for(let x=Math.floor(g*.968);x<=Math.ceil(g*1.033);x++)if(!o||n[x]>n[o])o=x;const neu=sprung(buf,sr,t,z,[o*h],[1.5]);if(best[1]>-62&&neu&&neu[0][1]>=8){q.letztT=z;q.okt=S.okt=best[0];sichern();q.bilder=[];merke(ziel);kraft(ziel,q.kraft);weiter();}continue;}
-    let b=auf.indexOf(Math.max(...auf));const u=Z.findIndex(a=>a[2]===Z[b][2]-12);if(u>=0&&auf[u]>.45*auf[b])b=u;
-    /* die gesuchte Zunge ist aus der Stille gekommen, auch wenn andere lauter nachklingen */
-    const da=auf[ziel]>.45*auf[b]&&auf[ziel]>.4*vor[ziel]&&auf[ziel]>Math.max(.0004,.04*mitte(q.tonstark,.01));
-    /* nichts Neues dazugekommen: dieselbe Zunge noch einmal */
-    if(da)b=ziel;else if(auf[b]<.25*Math.max(...vor)&&q.letzte!=null)b=q.letzte;else if(auf[b]<Math.max(.0004,.04*mitte(q.tonstark,.01)))continue;
-    const nah=auf[ziel]>.45*auf[b];if(b!==ziel&&!nah&&auf[b]<.3*mitte(q.tonstark,0))continue;
-    /* Reden macht breite Berge: nur ein scharfer neuer Klang zählt */
-    {const x=sp?.[nah?ziel:b];if(!x||x[1]<SCHLAG||x[0]<.3*auf[nah?ziel:b])continue;}q.letztT=z;merke(nah?ziel:b);kraft(nah?ziel:b,q.kraft);getroffen(b,nah);}}
+function skalaStart(){const q=lied,neu=q.nachPsst;q.nachPsst=false;q.eich=null;$('eich').hidden=true;q.gez=[];q.skala={i:0,neu,g:[],ab:performance.now()/1000+.35};sag('Tonleiter: schlag das leuchtende Tier an');zeigAuf();hand(1500);}
+function skalaAus(){const q=lied;if(!q?.skala)return;if(q.skala.neu)eichung=null;q.skala=null;q.gez=[];hand(0);clearTimeout(handzeit);$('hand').innerHTML='';zeigAuf();}
+function skalaWeiter(ab){const c=lied.skala;c.i++;c.ab=ab;zeigAuf();if(c.i<11)hand(3500);else{clearTimeout(handzeit);$('hand').innerHTML='';}}
+function skalaTakt(t,sr,x){const q=lied,c=q.skala;if(c.i>10){lerne(q,t,sr,x);if(q.gez.every(g=>g.fertig))skalaFertig();return;}
+  /* das erste Tier legt bei einer nie gemessenen Trommel die Oktave fest */
+  let P,p=null;for(const o of S.ton==null&&!c.i?[72,60,48]:[S.okt??72]){const K=kandidaten(x,sr,t,tonlagen(sr,o),GRUND,.02),b=K.filter(p=>p.i===c.i&&p.z>c.ab&&p.A>=.02&&bleibt(p)).sort((a,b)=>b.A-a.A)[0];if(!P||b&&(!p||b.u>p.u)){P=K;p=b;if(b&&S.ton==null)S.okt=o;}}lerne(q,t,sr,x);
+  /* wurde eigentlich ein anderes Tier getroffen, geht es nicht weiter */
+  if(!p||P.some(o=>o.i!==c.i&&Math.abs(o.z-p.z)<.08&&o.A>2.5*p.A))return;q.gez.push(p);c.g[c.i]=p.u;leucht(c.i,600);kraft(c.i,1);skalaWeiter(p.z+.15);}
+function skalaFertig(){const q=lied,c=q.skala,da=c.g.map((g,i)=>g?i:-1).filter(i=>i>=0);if(da.length<6){skalaAus();return;}const v=da.map(i=>c.g[i]/GRUND[i]).sort((a,b)=>a-b),m=v[v.length>>1];
+  S.skala={g:Z.map((_,i)=>+(c.g[i]??GRUND[i]*m).toPrecision(3)),f:Z.map((_,i)=>c.g[i]&&tonF[i]?+tonF[i].f.toFixed(2):null),w:Z.map((_,i)=>S.w[i]??null)};sichern();eichung={mass:1};q.skala=null;q.gez=[];zeigAuf();q.nurDanke=true;eichPhase('danke');$('edrei').innerHTML=drei(3);}
+/* Dreimal trommeln. Ist die Trommel noch nie gemessen worden, hören drei Wächtersätze in drei Oktaven mit; es gilt die mit den meisten Treffern.
+   Kommt zehn Sekunden lang nichts Neues, geht es trotzdem weiter. */
+function eichHoeren(t,sr,x){const q=lied,c=q.eich;c.satz??=(S.ton==null?[72,60,48]:[null]).map(o=>({o,gez:[],letztT:-9,ab:q.ab,l:[]}));c.neu??=t;
+  for(const s of c.satz)for(const p of wache(s,t,sr,x,.05,1,s.o??undefined,s.o==null))s.l.push(p.A);
+  const b=c.satz.reduce((a,s)=>s.l.length>a.l.length?s:a);while(c.l.length<Math.min(3,b.l.length)){c.neu=t;if(c.l.length===2&&b.o){S.okt=b.o;sichern();}c.l=b.l.slice(0,c.l.length);eichSchlag(b.l[c.l.length]);}
+  if(c.phase==='schlag'&&t-c.neu>10){if(b.o&&b.l.length){S.okt=b.o;sichern();}eichung={mass:b.l[0]??.5};eichPhase('danke');}}
+/* Mithören: buf ist der kurze Ausschnitt für das Spektrum, x der lange für die Wächter */
+function liedTakt(t,sr,buf,x){const q=lied;
+  if(q.eich){if(q.eich.phase==='psst'){q.ohr??=Kern.tockohr(sr);eichTakt(t,q.ohr(buf,t));q.ab=t;}else if(q.eich.phase==='schlag')eichHoeren(t,sr,x);if(q.eich&&q.eich.phase!=='schlag')q.ab=t;return;}
+  if(vorspiel||(q.auf?!q.auf.an&&!q.skala:!jetzt(q))){q.ab=t;return;}
+  if(q.skala){skalaTakt(t,sr,x);return;}
+  for(const p of wache(q,t,sr,x,q.auf?hoerAb():.1,eichung?.mass??1)){q.letzte=p.i;
+    if(q.auf){kraft(p.i,p.A);aufNote(p.i,p.z,p.A);if(!q.auf.an)return;continue;}
+    const ziel=jetzt(q)?.i;if(ziel==null)return;const nah=p.i!==ziel&&p.auch.some(o=>o.i===ziel&&o.A>.45*p.A);kraft(nah?ziel:p.i,p.A);getroffen(p.i,nah);}}
 /* Seiten: Startseite (kein #), Lieder, Stimmen */
 function seite(h){const kind=h==='lieder'||h==='aufnehmen';if(!$('kind').hidden&&(!kind||!!lied?.auf!==(h==='aufnehmen')))liederZu();$('start').hidden=kind||h==='stimmen';
   if(h==='lieder')liederAuf();else if(h==='aufnehmen')aufnahmeAuf();else if(h!=='stimmen'){if(reihe)reiheAus();if(strom)stopp();}
@@ -754,6 +725,8 @@ async function probeLos(){probeEnde();const p=pr={teile:[],n:0,plan:[],max:0,peg
   p.c=new (window.AudioContext||window.webkitAudioContext)();await p.c.resume();const sr=p.sr=p.c.sampleRate;p.k=p.c.createScriptProcessor(4096,1,1);
   p.k.onaudioprocess=e=>{const x=e.inputBuffer.getChannelData(0),o=new Int16Array(x.length);let m=0;for(let i=0;i<x.length;i++){const a=Math.max(-1,Math.min(1,x[i]));m=Math.max(m,Math.abs(a));o[i]=a*32767;}p.teile.push(o);p.n+=x.length;p.max=Math.max(p.max,m);p.pegel=Math.max(m,p.pegel*.7);};
   p.c.createMediaStreamSource(p.s).connect(p.k);p.k.connect(p.c.destination);
+  /* in Claude sind WAV-Dateien nicht erlaubt, dort wird eine gepackte Fassung (m4a oder webm) gespeichert */
+  if(window.claude&&window.MediaRecorder){const art=['audio/mp4','audio/webm'].find(a=>MediaRecorder.isTypeSupported(a));if(art)try{const m=p.m=new MediaRecorder(p.s,{mimeType:art,audioBitsPerSecond:192000}),T=[];p.endung=art==='audio/mp4'?'m4a':'webm';p.klein=new Promise(ok=>{m.ondataavailable=e=>T.push(e.data);m.onstop=()=>ok(new Blob(T,{type:art}));});m.start();}catch(e){p.klein=null;}}
   let t=0;for(const s of PROBE){const von=t+3.2,d=s.z?s.z.length*TAKT:s.d;p.plan.push({...s,vor:t,von,bis:von+d});t=von+d+.4;}p.ende=t;
   $('pstart').hidden=true;$('pzu').textContent='Abbrechen';$('psave').hidden=$('phoer').hidden=true;$('phinweis').textContent='';let bild='';
   const zeig=()=>{if(pr!==p)return;p.raf=requestAnimationFrame(zeig);const t=p.n/sr;$('ppegel').firstChild.style.transform=`scaleX(${Math.min(1,Math.sqrt(p.pegel)).toFixed(3)})`;if(t>=p.ende){probeFertig();return;}
@@ -762,14 +735,17 @@ async function probeLos(){probeEnde();const p=pr={teile:[],n:0,plan:[],max:0,peg
     $('ptitel').textContent=an?`Schritt ${k+1} von ${PROBE.length}`:`Gleich: Schritt ${k+1}, in ${Math.ceil(s.von-t)}`;
     if(neu!==bild){bild=neu;$('ptext').textContent=s.t;$('pbild').innerHTML=s.z?icon(s.z[j],200).replace('<svg',`<svg class="tier" style="opacity:${an?1:.35}"`):mal(s.b).replace('<svg',`<svg style="opacity:${an?1:.35}"`);if(an&&s.z)$('pbild').firstChild.animate([{transform:'scale(1.18)'},{transform:'scale(1)'}],{duration:260,easing:'ease-out'});}};
   zeig();}
-function probeFertig(){const p=pr;cancelAnimationFrame(p.raf);p.k.disconnect();p.s.getTracks().forEach(t=>t.stop());p.c.close();const daten=p.n*2,info=new TextEncoder().encode(JSON.stringify({v:1,sr:p.sr,takt:TAKT,schritte:p.plan.map(s=>({n:s.n,von:+s.von.toFixed(2),bis:+s.bis.toFixed(2),z:s.z})),w:S.w,ton:S.ton,pc:S.pc,ref:S.ref})),il=info.length+info.length%2;
+function probeFertig(){const p=pr;cancelAnimationFrame(p.raf);p.k.disconnect();if(p.m?.state==='recording')p.m.stop();p.s.getTracks().forEach(t=>t.stop());p.c.close();const daten=p.n*2,info=new TextEncoder().encode(JSON.stringify({v:1,sr:p.sr,takt:TAKT,schritte:p.plan.map(s=>({n:s.n,von:+s.von.toFixed(2),bis:+s.bis.toFixed(2),z:s.z})),w:S.w,ton:S.ton,pc:S.pc,ref:S.ref})),il=info.length+info.length%2;
   const kopf=new DataView(new ArrayBuffer(44)),txt=(o,x)=>[...x].forEach((c,i)=>kopf.setUint8(o+i,c.charCodeAt(0)));txt(0,'RIFF');kopf.setUint32(4,36+daten+8+il,true);txt(8,'WAVEfmt ');kopf.setUint32(16,16,true);kopf.setUint16(20,1,true);kopf.setUint16(22,1,true);kopf.setUint32(24,p.sr,true);kopf.setUint32(28,p.sr*2,true);kopf.setUint16(32,2,true);kopf.setUint16(34,16,true);txt(36,'data');kopf.setUint32(40,daten,true);
   const mehr=new DataView(new ArrayBuffer(8));[...'trom'].forEach((c,i)=>mehr.setUint8(i,c.charCodeAt(0)));mehr.setUint32(4,info.length,true);p.blob=new Blob([kopf,...p.teile,mehr,info,new Uint8Array(il-info.length)],{type:'audio/wav'});
   $('ptitel').textContent='Klangprobe fertig';$('pbild').innerHTML=mal('stern');$('ptext').textContent=p.max<.02?'Die Aufnahme ist sehr leise. Leg das Handy näher an die Trommel und nimm noch einmal auf.':p.max>.985?'An lauten Stellen ist es übersteuert. Das geht, besser wäre das Handy etwas weiter weg.':'Super! Speichere die Datei und häng sie im Claude-Chat an.';
   $('phinweis').textContent=`${Math.round(p.n/p.sr)} Sekunden, ${(p.blob.size/1e6).toFixed(1).replace('.',',')} MB. Eure Stimmen sind darauf zu hören.`;$('pstart').textContent='Noch einmal';$('pstart').classList.remove('haupt');$('pstart').hidden=$('psave').hidden=$('phoer').hidden=false;$('pzu').textContent='Zurück';$('pbalken').firstChild.style.transform='scaleX(1)';}
 $('pstart').onclick=probeLos;$('pzu').onclick=()=>{const lief=pr&&!pr.blob;probeEnde();pr=null;$('ptitel').textContent='Klangprobe';if(lief)probeRuhe();else $('probe').close();};$('probe').oncancel=e=>{e.preventDefault();$('pzu').click();};
 $('phoer').onclick=()=>{const p=pr;if(p.audio&&!p.audio.paused){p.audio.pause();$('phoer').textContent='Anhören';return;}p.url??=URL.createObjectURL(p.blob);p.audio=new Audio(p.url);p.audio.onended=()=>$('phoer').textContent='Anhören';p.audio.play();$('phoer').textContent='Stopp';};
-$('psave').onclick=async()=>{const p=pr,name='trommel-klangprobe.wav',dienst=await ladeDienst;try{if(dienst)await dienst.save({filename:name,data:p.blob});else{p.url??=URL.createObjectURL(p.blob);const a=document.createElement('a');a.href=p.url;a.download=name;document.body.append(a);a.click();a.remove();}$('phinweis').textContent='Gespeichert? Du findest sie unter Downloads: '+name+'. Falls nichts kam, tipp noch einmal auf „Datei speichern“.';}catch(e){$('phinweis').textContent='Nicht gespeichert. Tipp noch einmal auf „Datei speichern“ und bestätige.';}};
+$('psave').onclick=async()=>{const p=pr,sag=t=>$('phinweis').textContent=t,dienst=await ladeDienst;let name='trommel-klangprobe.wav';
+  try{if(dienst&&p.klein){name='trommel-klangprobe.'+p.endung;await dienst.save({filename:name,data:await p.klein});}
+    else{p.url??=URL.createObjectURL(p.blob);const a=document.createElement('a');a.href=p.url;a.download=name;document.body.append(a);a.click();a.remove();}sag('Gespeichert als '+name+'. Du findest die Datei unter Downloads.');}
+  catch(e){sag(e?.code==='declined'?'Nicht gespeichert. Tipp noch einmal auf „Datei speichern“ und bestätige.':'Speichern ist hier gesperrt. Nimm stattdessen mit der Sprachrekorder-App auf und häng die Datei im Chat an.');}};
 $('klangprobe').onclick=probeAuf;
 /* ---------- Eigene Lieder: MIDI-Datei oder Zahlen aus dem Heft ---------- */
 function leseMidi(buf){const u=new Uint8Array(buf),v=new DataView(buf),S4=p=>String.fromCharCode(u[p],u[p+1],u[p+2],u[p+3]);let p=0;while(p<Math.min(u.length-14,4096)&&S4(p)!=='MThd')p++;if(S4(p)!=='MThd')throw Error('kein MIDI');
@@ -842,11 +818,11 @@ $('kvor').onclick=vorspielen;
 $('ktempo').onclick=()=>{lied.langsam=!lied.langsam;$('ktempo').setAttribute('aria-pressed',lied.langsam);$('ktempo').classList.toggle('an',lied.langsam);};
 $('kneu').onclick=()=>{const q=lied;stoppVor();if(q.fertig)planen(q);q.pause=false;q.k=anf(q);zeigLied();hand(600);};
 /* Krone: ganzes Lied; ohne Krone: in Stückchen üben. Ein Tipp auf einen Punkt springt zu diesem Stückchen. */
-const modus=m=>{const q=lied;if(!q||q.auf||(S.modus??'lernen')===m)return;stoppVor();S.modus=m;sichern();planen(q);q.offen=[];q.gezeigt=null;zeigLied();sag(m==='spielen'?'Spielen: das ganze Lied':'Lernen: Stück für Stück');anfang();};
+const modus=m=>{const q=lied;if(!q||q.auf||(S.modus??'lernen')===m)return;stoppVor();S.modus=m;sichern();planen(q);q.gezeigt=null;zeigLied();sag(m==='spielen'?'Spielen: das ganze Lied':'Lernen: Stück für Stück');anfang();};
 $('mlern').onclick=()=>modus('lernen');$('mspiel').onclick=()=>modus('spielen');
 $('ksteine').onclick=e=>{const l=e.target.closest('button')?.dataset.l,q=lied;if(l==null)return;stoppVor();const p=q.plan.findIndex(x=>x.von===+l&&x.bis===+l),z=p>=0?p:q.plan.findIndex(x=>x.von===0&&x.bis>=+l);q.p=z;q.rep=0;q.pause=q.fertig=false;q.gezeigt=null;q.k=anf(q);zeigLied();anfang();};
 $('kmik').onclick=$('amik').onclick=async()=>{if(lied?.auf)aufHalt();if(strom)stopp();else{gesperrt=false;await mikro();if(!strom)$('eltern').showModal();}zeigMik();if(lied&&strom){stoppVor();lied.nachPsst=false;eichPhase('psst');}else if(lied)hand(600);};$('ezu').onclick=()=>$('eltern').close();
-$('weiser').onpointerdown=e=>{const i=e.target.dataset?.i;if(i==null||!lied)return;e.preventDefault();if(lied.skala){if(+i===lied.skala.i)skalaWeiter(performance.now()/1000+.2);return;}lied.offen=[];lied.letztT=performance.now()/1000+.5;ton(+i);if(!vorspiel){kraft(+i,1);if(lied.auf){if(lied.auf.an){leucht(+i);aufNote(+i,performance.now()/1000,1);}}else getroffen(+i);}};
+$('weiser').onpointerdown=e=>{const i=e.target.dataset?.i;if(i==null||!lied)return;e.preventDefault();if(lied.skala){if(+i===lied.skala.i)skalaWeiter(performance.now()/1000+.2);return;}lied.letztT=performance.now()/1000+.5;ton(+i);if(!vorspiel){kraft(+i,1);if(lied.auf){if(lied.auf.an){leucht(+i);aufNote(+i,performance.now()/1000,1);}}else getroffen(+i);}};
 addEventListener('hashchange',()=>seite(location.hash.slice(1)));
 addEventListener('resize',()=>{if(lied)zeigLied();});
 rechne();start();trommel();balken(null);addEventListener('resize',()=>{if(!strom)balken(null);});seite(location.hash.slice(1));
