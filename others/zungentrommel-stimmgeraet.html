@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8">
 <title>Zungentrommel Stimmgerät</title>
-<meta name="description" content="Stimmgerät für eine Stahlzungentrommel (Steel Tongue Drum) mit 11 Zungen. Man tippt eine Zunge im Bild an und spielt sie, die Seite misst über das Mikrofon oder eine Aufnahme die Tonhöhe, zeigt die Abweichung in Cent auf einer Skala und trägt sie in ein Foto der schwarzen Trommel mit Tierbildern ein, mit Rat zum Nachstimmen. Oben zeigt ein logarithmisches Spektrum je Zunge, wie laut und wie genau sie klingt. Alles auf einem Bildschirm, weinrot mit gelbem Zeiger. Auch: Tuner, Tongue Drum Tuner.">
+<meta name="description" content="Liederbuch und Stimmgerät für eine Stahlzungentrommel (Steel Tongue Drum) mit 11 Zungen und Tierbildern. Man spielt eine Zunge, die Seite misst über Mikrofon oder Aufnahme die Tonhöhe, zeigt die Abweichung in Cent mit Spektrum und Foto der Trommel und rät, wie man nachstimmt. Im Liedermodus für Kinder leuchtet bei 13 Kinderliedern oder eigenen MIDI-Dateien die nächste Zunge, bis sie getroffen wird. Freies Trommeln lässt sich aufnehmen, anhören und als eigenes Lied speichern. Weinrot mit gelben Markierungen, alles auf einem Bildschirm. Auch: Tongue Drum Tuner.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 /* Schrift Grandstander, SIL Open Font License 1.1 (openfontlicense.org), eingebettet */
@@ -22,7 +22,7 @@ button.haupt{background:var(--gelb);color:#2a1218;font-weight:800}button.an{back
 #hoere .z2{height:15px;white-space:nowrap;letter-spacing:-.3px}
 #hoere .ab{display:block;width:100%;height:28px;position:relative;background:linear-gradient(var(--ink),var(--ink)) center/100% 1px no-repeat}
 #hoere .ab span{position:absolute;left:18%;right:18%;border-radius:3px;background:var(--gelb)}#hoere .tief span{background:var(--tief)}#hoere .ok span{background:var(--ok)}
-#hoere canvas{display:block;width:100%;height:clamp(44px,9vh,84px);border-radius:6px;background:var(--deep)}
+#hoere canvas{display:block;width:100%;height:clamp(30px,5.5vh,56px);border-radius:6px;background:var(--deep)}
 #hoere svg{width:100%;max-width:36px;aspect-ratio:1;border-radius:50%;background:#1b181b}
 #hoere .wahl canvas{box-shadow:0 0 0 2px #fff}
 </style>
@@ -32,9 +32,9 @@ button.haupt{background:var(--gelb);color:#2a1218;font-weight:800}button.an{back
 #kopf{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 #ton{font-size:20px;font-weight:800;line-height:1.15}#cent{font-size:38px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
 #hz{font-size:14px;min-height:1.35em}
-#skala{position:relative;height:24px;border-bottom:3px solid var(--ink)}
-#gut{position:absolute;bottom:0;height:14px;background:var(--ok);opacity:.55}
-#zeig{position:absolute;bottom:0;left:50%;width:6px;height:24px;margin-left:-3px;border-radius:3px;background:var(--gelb);transition:left .1s linear}
+#skala{position:relative;height:clamp(52px,10.5vh,104px);margin-top:4px;border-bottom:3px solid var(--ink);background:#390912;border-radius:8px 8px 0 0}#lupe{position:absolute;inset:0;width:100%;height:100%}
+#gut{position:absolute;bottom:0;height:100%;background:var(--ok);opacity:.2}
+#zeig{position:absolute;bottom:0;left:50%;width:4px;height:100%;margin-left:-2px;border-radius:2px;box-shadow:0 0 0 1.5px #390912;background:var(--gelb);transition:left .1s linear}
 #zahl{display:flex;justify-content:space-between;font-size:13px}
 .v #skala,.v #zahl{display:none}
 #rat{font-size:14px;min-height:2.7em;margin-top:2px}
@@ -42,7 +42,7 @@ button.haupt{background:var(--gelb);color:#2a1218;font-weight:800}button.an{back
 #info{flex:none;text-align:center;font-size:14px;line-height:1.3;min-height:2.6em}#info:has(#melde:not(:empty)) p:not(#melde){display:none}
 #spielt{font-size:17px;font-weight:800;color:var(--gelb)}#spielt:not(:empty)~#wahl{display:none}
 #blitze path{fill:#fff3b0;stroke:var(--gelb);stroke-width:26;stroke-linejoin:round;opacity:0;pointer-events:none}
-#leiste{flex:none;display:flex;gap:5px}#leiste button{flex:1 1 auto;padding:6px 3px;font-size:14px}
+#leiste{flex:none;display:flex;gap:4px}#leiste button{flex:1 1 auto;padding:6px 2px;font-size:clamp(13px,3.6vw,15px)}
 .linie{stroke:#ff6b6b;stroke-width:9;stroke-dasharray:22 14;stroke-linecap:round;pointer-events:none}
 @media(max-height:480px) and (orientation:landscape){main{max-width:900px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto 1fr auto}#bild{grid-column:2;grid-row:1/5}#hoere,#anz,#info,#leiste{grid-column:1}#hoere canvas{height:30px}#hoere .ab{height:20px}}
 .z{cursor:pointer;outline:none}.z path{fill:transparent;stroke:none;stroke-width:12;stroke-linejoin:round}
@@ -51,12 +51,94 @@ button.haupt{background:var(--gelb);color:#2a1218;font-weight:800}button.an{back
 .z.wahl path{stroke:#fff;stroke-width:16;fill:rgb(255 255 255/.16)}.z:focus-visible path{stroke:#fff;stroke-width:20}
 </style>
 <section id="anz" aria-label="Messung"><div id="kopf"><div id="ton">Bereit</div><div id="cent">–</div></div><div id="hz"></div>
-<div id="skala"><div id="gut"></div><div id="zeig"></div></div><div id="zahl"><span>zu tief</span><span>0</span><span>zu hoch</span></div>
+<div id="skala"><canvas id="lupe" aria-hidden="true"></canvas><div id="gut"></div><div id="zeig"></div></div><div id="zahl"><span>zu tief</span><span>0</span><span>zu hoch</span></div>
 <p id="rat" role="status"></p></section>
-<div id="bild"><svg id="trommel" viewBox="50 466 1363 1363" role="group" aria-label="Trommel mit 11 Zungen"><clipPath id="rund"><ellipse cx="731" cy="1147" rx="675" ry="674"/></clipPath><image id="foto" x="50" y="466" width="1363" height="1363" preserveAspectRatio="none" clip-path="url(#rund)"/><g id="zungen"></g><g id="blitze"></g></svg></div>
+<div id="bild"><svg id="trommel" viewBox="50 466 1363 1363" role="group" aria-label="Trommel mit 11 Zungen"><clipPath id="rund"><ellipse cx="731" cy="1147" rx="675" ry="674"/></clipPath><image id="foto" x="50" y="466" width="1363" height="1363" preserveAspectRatio="none" clip-path="url(#rund)"/><g id="zungen"></g><g id="blitze"></g><g id="weiser"></g><g id="wellen" pointer-events="none"></g><g id="hand"></g></svg></div>
 <div id="info"><p id="passt"></p><p id="spielt"></p><p id="wahl"></p><p id="melde" role="status"></p></div>
-<div id="leiste"><button class="haupt" id="mik" aria-pressed="false">Mikro</button><button id="reihe">Tonleiter</button><button id="soll">Sollton</button><button id="anp" hidden>Anpassen</button><button id="mag" hidden>Magnete</button><button id="vergl">Vergleich</button><button id="mehr">Mehr</button></div>
+<div id="leiste"><button class="haupt" id="mik" aria-pressed="false">Mikro</button><button id="reihe">Tonleiter</button><button id="soll">Sollton</button><button id="anp" hidden>Anpassen</button><button id="mag" hidden>Magnete</button><button id="vergl">Vergleich</button><button id="mehr">Mehr</button><button id="heim">Start</button></div>
 </main>
+<style>
+#kind{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;gap:8px;padding:8px 10px;max-width:640px;margin:auto}
+#kkopf{display:flex;gap:10px;flex:none;align-items:center}#kkopf button{flex:none;width:62px;height:62px;padding:9px;border-radius:20px}#kind button svg{display:block;width:100%;height:100%}
+#kweg{flex:1;position:relative;height:62px}#kweg i{position:absolute;left:6px;right:20px;top:28px;height:8px;border-radius:4px;background:repeating-linear-gradient(90deg,#a4485c 0 12px,transparent 12px 22px)}#kweg span{position:absolute;top:6px;width:50px;height:50px}#ksteine button{position:absolute;top:0;height:62px;min-height:0;padding:0;background:none;border-radius:8px}#ksteine button::before{content:'';position:absolute;left:50%;top:32px;width:14px;height:14px;margin:-7px;border-radius:50%;background:#a4485c}#ksteine .geht::before{background:var(--ok)}#kstern{right:0;pointer-events:none}#kfigur{pointer-events:none}#kstern svg{width:100%;height:100%}#kfigur{left:0;transition:left .35s}#kfigur svg{width:100%;height:100%}
+#kzeile{display:flex;flex:none;align-items:center;gap:3px;background:var(--deep);border-radius:22px;padding:8px;min-height:78px}
+.n{display:flex;align-items:center;position:relative;flex-shrink:1;flex-basis:0}
+.n svg{border-radius:50%;background:#1b181b;display:block;position:relative;z-index:1;flex:none}
+.n .halt{position:absolute;left:20px;right:0;top:50%;margin-top:-5px;background:#a4485c;height:10px;border-radius:5px}
+#ksterne{flex:none;display:flex;justify-content:center;gap:14px;height:30px}#ksterne:empty{display:none}#ksterne svg{width:30px;height:30px;opacity:.25;filter:grayscale(1)}#ksterne .da{opacity:1;filter:none}#ksterne .neu{animation:hops .5s ease-out}
+#kzeile .fertig{opacity:.25}
+#kzeile .jetzt svg{box-shadow:0 0 0 5px var(--gelb);transform:scale(1.1)}
+#kbild{flex:1 1 0;min-height:0;display:flex;justify-content:center}
+#ksag{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#kleiste{display:grid;grid-template-columns:1.15fr 1fr 1fr 2.1fr 1fr;gap:7px;flex:none}#kleiste button{height:66px;padding:9px;border-radius:22px}#kmodus{position:relative;display:grid;grid-template-columns:1fr 1fr;height:66px;border-radius:22px;background:#4c0f1d;box-shadow:inset 0 0 0 3px #fffaf0}
+#kmodus i{position:absolute;left:3px;top:3px;bottom:3px;width:calc(50% - 3px);border-radius:19px;background:#fffaf0;transition:transform .25s cubic-bezier(.3,1.4,.6,1)}#kmodus.spiel i{transform:translateX(100%)}
+#kleiste #kmodus button{position:relative;background:none;padding:8px 5px;min-width:0;outline-offset:-4px}#kmodus svg{display:block;width:100%;height:100%}#kmodus [aria-checked=false] svg{opacity:.6}@media(prefers-reduced-motion:reduce){#kmodus i{transition:none}}.ruf{animation:ruf .8s ease-in-out infinite}
+@keyframes ruf{50%{transform:scale(1.08)}}
+#aleiste{display:none;grid-template-columns:1.35fr 1fr 1fr 1fr 1fr;gap:7px;flex:none}#aleiste button{height:66px;padding:9px;border-radius:22px}#aleiste button:disabled{opacity:.25}#arec{background:#ff7a6b}#asave{background:var(--ok)}#aplay{background:var(--gelb)}
+#arot{display:none;flex:1;height:62px;place-items:center}#arot i{width:34px;height:34px;border-radius:50%;background:#a4485c}.auf #arot{display:grid}.auf .laeuft i{background:#ff4b4b;animation:blink 1s steps(2,jump-none) infinite}@keyframes blink{50%{opacity:.25}}
+.auf #kweg,.auf #ksterne,.auf #kleiste{display:none}.auf #aleiste{display:grid}.auf #kzeile{justify-content:flex-end;gap:5px;overflow:hidden}.auf #kzeile svg{transition:none}.auf #kzeile .spielt{box-shadow:0 0 0 5px var(--gelb)}
+#bildwahl[open]{height:min(calc(100% - 20px),760px)}#bwahl{height:100%}#bwahl button{padding:4px;border-radius:22px;min-height:0}#bwahl svg{display:block;width:100%;height:100%}
+#weiser,#hand{display:none}.lied #weiser,.lied #hand{display:inline}.lied #zungen{display:none}#trommel.lied{overflow:visible}#hand{pointer-events:none}
+#weiser path{fill:transparent;stroke:none;stroke-width:14;stroke-linejoin:round;cursor:pointer}
+#weiser .jetzt{fill:#ffc93c;fill-opacity:.42;stroke:#ffc93c;stroke-width:28;animation:puls 1.1s ease-in-out infinite}
+@keyframes puls{50%{fill-opacity:.1;stroke-width:12}}
+#kdyn{flex:none;display:flex;align-items:center;gap:8px;height:46px}#kdyn span{flex:none;width:44px;height:44px}#kdyn span svg{display:block;width:100%;height:100%}#kbox{flex:1;min-width:0;position:relative;height:46px;display:flex;align-items:center}#keil{width:100%;height:34px}#kempf,#askala{display:none}
+.auf #kempf{display:block;position:absolute;left:-13px;top:0;width:calc(100% + 26px);height:46px;margin:0;padding:0;appearance:none;-webkit-appearance:none;background:none;border:0;touch-action:none;cursor:grab}
+#kempf::-webkit-slider-runnable-track{height:46px;background:none;border:0}#kempf::-moz-range-track{height:46px;background:none;border:0}
+#kempf::-webkit-slider-thumb{-webkit-appearance:none;box-sizing:border-box;width:26px;height:46px;margin:0;border-radius:13px;border:4px solid #2a1218;background:linear-gradient(#2a1218,#2a1218) 50% 50%/3px 18px no-repeat #fffaf0;box-shadow:0 0 0 2px #fffaf0}
+#kempf::-moz-range-thumb{box-sizing:border-box;width:26px;height:46px;border-radius:13px;border:4px solid #2a1218;background:linear-gradient(#2a1218,#2a1218) 50% 50%/3px 18px no-repeat #fffaf0;box-shadow:0 0 0 2px #fffaf0}
+#kempf:focus-visible{outline:none}#kempf:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 5px var(--gelb)}
+.auf #askala{display:block;flex:none;width:48px;height:46px;padding:5px 6px;border-radius:15px;background:#4c0f1d}#askala svg{display:block;width:100%;height:100%}#askala.an{box-shadow:0 0 0 3px var(--ok)}#askala.laeuft{background:var(--gelb)}#askala.nein{animation:nein .4s}@keyframes nein{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+#kpegel{transform:scaleX(0);transform-origin:0 0}#kdyn .hops{animation:hops .45s ease-out}@keyframes hops{40%{transform:translateY(-9px) scale(1.28)}}
+#eich{position:absolute;inset:78px 0 0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:10px;z-index:3;touch-action:manipulation}
+#ebild{width:min(78%,46vh);aspect-ratio:1;position:relative}#ebild>svg{width:100%;height:100%;display:block;overflow:visible}#edrei{display:flex;gap:16px;height:70px}#edrei svg{width:70px;height:70px;opacity:.22;filter:grayscale(1)}#edrei svg.da{opacity:1;filter:none;animation:hops .45s ease-out}
+#ering{transition:stroke-dashoffset .12s linear}.wiege{animation:wiege 1.6s ease-in-out infinite;transform-origin:50% 60%}@keyframes wiege{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+.plopp{animation:plopp .5s cubic-bezier(.3,1.7,.5,1) both}@keyframes plopp{from{transform:scale(.2);opacity:0}}
+#regen{position:absolute;inset:0;overflow:hidden;pointer-events:none}#regen i{position:absolute;top:-40px;width:30px;height:30px;clip-path:polygon(50% 0,62% 35%,98% 35%,69% 57%,79% 92%,50% 71%,21% 92%,31% 57%,2% 35%,38% 35%);animation:fall 2.6s linear both}
+@keyframes fall{to{transform:translateY(110vh) rotate(420deg)}}
+#liste[open]{height:min(calc(100% - 20px),760px)}#liste[open]{display:flex;flex-direction:column;gap:10px}#songs{flex:1 1 0;min-height:0;display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}#songs::-webkit-scrollbar{display:none}.blatt{flex:0 0 100%;scroll-snap-align:start;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(5,minmax(0,1fr));gap:10px}#blaettern{flex:none;display:flex;justify-content:space-between;align-items:center}#blaettern button{width:84px;height:52px;padding:8px;border-radius:18px}#blaettern button:disabled{opacity:.2}#blaettern svg{width:100%;height:100%}#punkte{display:flex;gap:12px}#punkte i{width:14px;height:14px;border-radius:50%;background:#a4485c}#punkte .da{background:var(--gelb);transform:scale(1.25)}#kplus{border:4px dashed #a4485c;background:none!important}#songs button{padding:4px;border-radius:22px;min-height:0}#songs button{position:relative}#songs svg{display:block;width:100%;height:100%}#songs i{position:absolute;right:6px;top:4px;width:34px;height:34px}
+@media(prefers-reduced-motion:reduce){#regen{display:none}}
+@media(max-height:480px) and (orientation:landscape){#kind{max-width:900px;display:grid;grid-template-columns:1.1fr 1fr;grid-template-rows:auto auto auto 1fr auto auto}#kbild{grid-column:2;grid-row:1/7}#kind>:not(#kbild){grid-column:1}}
+</style>
+<style>
+#start{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;gap:12px;padding:16px;max-width:640px;margin:auto}
+#start h1{font-size:clamp(28px,8vw,38px);font-weight:800}
+#start button{text-align:left;border-radius:26px;line-height:1.2}
+.kachel{container-type:size;width:100%;flex:1 1 0;min-height:0;position:relative;overflow:hidden;color:#2a1218;padding:18px 20px;display:flex;flex-direction:column;justify-content:center}
+#spielen{background:var(--gelb)}#aufnehmen{background:#ff7a6b}
+.kachel b{font-size:clamp(27px,7.8vw,46px);font-weight:800;line-height:1.05}.kachel span{font-size:16px;margin-top:6px;font-weight:700;max-width:43%}
+.kachel b,.kachel span{position:relative;z-index:1}.kachel svg{position:absolute;right:-5cqw;top:50%;width:min(55cqw,112cqh);aspect-ratio:1;transform:translateY(-50%)}
+#stimmen{flex:none;padding:14px 20px;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}#stimmen b{font-size:22px;font-weight:800}#stimmen span{font-size:15px}
+</style>
+<section id="start" aria-label="Start"><h1>Zungentrommel</h1>
+<button id="spielen" class="kachel"><b>Spielen</b><span>13 Lieder. Triff das Tier, das leuchtet!</span><svg id="startbild" viewBox="50 466 1363 1363" aria-hidden="true"></svg></button>
+<button id="aufnehmen" class="kachel"><b>Aufnehmen</b><span>Trommel los und hör dein eigenes Lied!</span><svg id="aufbild" viewBox="50 466 1363 1363" aria-hidden="true"></svg></button>
+<button id="stimmen"><b>Stimmen</b><span>Stimmgerät und Vergleich</span></button></section>
+<section id="kind" aria-label="Lieder spielen" hidden>
+<div id="kkopf"><button id="kzu" aria-label="Zurück zum Start"></button><div id="kweg"><i></i><div id="ksteine"></div><span id="kstern"></span><span id="kfigur"></span></div><div id="arot" aria-hidden="true"><i></i></div><button id="kwahl" aria-label="Lieder"></button></div>
+<div id="kzeile" aria-hidden="true"></div><div id="ksterne" aria-hidden="true"></div>
+<div id="kbild"></div><div id="kdyn"><span id="maus" aria-hidden="true"></span><div id="kbox"><svg id="keil" aria-hidden="true" viewBox="0 0 200 40" preserveAspectRatio="none"><defs><clipPath id="keilform"><path d="M3 20Q0 17 6 16L188 2q9 0 9 9v18q0 9-9 9L6 24q-6-1-3-4z"/></clipPath><linearGradient id="keilfarbe"><stop offset="0" stop-color="#9be29b"/><stop offset=".55" stop-color="#ffc93c"/><stop offset="1" stop-color="#ff7a4d"/></linearGradient></defs><g clip-path="url(#keilform)"><rect width="200" height="40" fill="#4c0f1d"/><rect id="kpegel" width="200" height="40" fill="url(#keilfarbe)"/></g></svg><input id="kempf" type="range" min="0" max="100" aria-label="Empfindlichkeit: links hört auch leise Schläge, rechts nur laute"></div><span id="elefant" aria-hidden="true"></span><button id="askala" aria-label="Tonleiter spielen, um jede Zunge einzustellen"></button></div><p id="ksag" role="status"></p><div id="eich" aria-hidden="true" hidden><div id="ebild"></div><div id="edrei"></div></div><div id="regen" aria-hidden="true"></div>
+<div id="kleiste"><button class="haupt" id="kvor" aria-label="Vorspielen"></button><button id="ktempo" aria-label="Langsam vorspielen" aria-pressed="false"></button><button id="kneu" aria-label="Von vorn"></button><div id="kmodus" role="radiogroup" aria-label="Lernen oder Spielen"><i aria-hidden="true"></i><button id="mlern" role="radio" aria-label="Lernen: Stück für Stück"></button><button id="mspiel" role="radio" aria-label="Spielen: das ganze Lied"></button></div><button id="kmik" class="mik" aria-label="Mikrofon"></button></div>
+<div id="aleiste"><button id="arec" aria-label="Aufnahme starten"></button><button id="aplay" aria-label="Anhören"></button><button id="asave" aria-label="Speichern"></button><button id="aweg" aria-label="Verwerfen"></button><button id="amik" class="mik" aria-label="Mikrofon"></button></div>
+</section>
+<dialog id="liste" aria-label="Lied wählen"><div id="songs"></div><div id="blaettern"><button id="bvor" aria-label="Seite zurück"></button><div id="punkte" aria-hidden="true"></div><button id="bnach" aria-label="Nächste Seite"></button></div></dialog>
+<style>
+#eigen label{display:grid;gap:4px;font-size:15px}#eigen{padding:16px}#eigen>div{display:grid;gap:12px}#eigen input[type=text],#eigen textarea{font:inherit;font-size:16px;width:100%;background:var(--deep);color:var(--ink);border:0;border-radius:14px;padding:10px 12px}#eigen textarea{min-height:110px;resize:vertical}
+#eigen select{width:100%;font-size:16px}#eigen .zwei{display:grid;grid-template-columns:1fr 1fr;gap:8px}#eigen p{font-size:15px}#eigen summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}
+#ebilder{display:flex;flex-wrap:wrap;gap:6px}#ebilder button{width:52px;height:52px;min-height:0;padding:4px;border-radius:14px}#ebilder svg,#evorschau svg{display:block}#ebilder svg{width:100%;height:100%}
+#evorschau{display:grid;gap:4px;max-height:170px;overflow-y:auto;background:var(--deep);border-radius:14px;padding:8px}#evorschau div{display:flex;gap:3px;flex-wrap:wrap}#evorschau svg{width:26px;height:26px;border-radius:50%;background:#1b181b}#evorschau .schief{box-shadow:0 0 0 2px #ff8fa3}
+#emeine div{display:flex;align-items:center;gap:10px;min-height:48px}#emeine span{flex:1;overflow-wrap:anywhere}#emeine button{font-size:14px;padding:6px 10px}#emeine svg{width:36px;height:36px;flex:none}
+</style>
+<dialog id="eigen" aria-labelledby="eit"><div><h2 id="eit">Eigenes Lied einlesen</h2>
+<button class="haupt" id="emidi">MIDI-Datei wählen</button><input id="emfile" type="file" accept="audio/midi" multiple hidden><button id="ealle" style="font-size:15px">Nichts zu sehen? Alle Dateien zeigen</button><input id="eafile" type="file" accept="*/*" hidden>
+<details id="ezahl"><summary>Oder Zahlen aus dem Heft eintippen</summary><p style="margin-bottom:8px">5, = tief (Punkt darunter) · 1' = hoch (Punkt darüber) · - = einen Schlag länger · (5 5) = halb so lang (unterstrichen) · 6. = Punkt dahinter · 0 = Pause. Neue Zeile = neues Stückchen.</p><textarea id="ezeilen" placeholder="1 1 5 5 | 6 6 5 -" aria-label="Zahlen aus dem Heft" autocapitalize="off" spellcheck="false"></textarea></details>
+<div id="emehr" hidden style="display:grid;gap:12px"><div class="zwei" id="emidiopt"><label>Stimme<select id="estimme"></select></label><label>Länge<select id="elang"><option value="16">16 Töne</option><option value="32">32 Töne</option><option value="64" selected>64 Töne</option><option value="999">ganz</option></select></label></div>
+<p id="einfo" role="status"></p><div id="evorschau" aria-label="Vorschau"></div>
+<label>Name<input type="text" id="ename" maxlength="40"></label><div><p style="margin-bottom:6px">Bild für dein Kind</p><div id="ebilder"></div></div>
+<div class="zwei"><button id="ehoer">Anhören</button><button class="haupt" id="esave">Speichern</button></div></div>
+<p id="efehler" role="status"></p><div id="emeine"></div><button id="eizu">Fertig</button></div></dialog>
+<dialog id="bildwahl" aria-label="Bild für dein Lied wählen"><div id="bwahl" class="blatt"></div></dialog>
+<dialog id="eltern" aria-labelledby="et"><h2 id="et">Für Erwachsene</h2><p style="margin:10px 0 14px">Das Mikrofon ist nicht freigegeben. Öffne die Seite in Chrome oder Safari und erlaube es dort. Ohne Mikrofon kann dein Kind die Tiere auf dem Bild antippen.</p><button class="haupt" id="ezu" style="width:100%">Fertig</button></dialog>
 <style>
 dialog{width:min(560px,calc(100% - 20px));max-height:calc(100% - 20px);border:0;border-radius:20px;background:var(--bg);color:var(--ink);padding:14px;box-shadow:0 0 0 2px var(--deep)}dialog::backdrop{background:rgb(20 0 6/.7)}
 #blatt{display:grid;gap:10px}#blatt label{display:grid;grid-template-columns:1fr 1.15fr;gap:8px;align-items:center;font-size:15px}#blatt select{width:100%;font-size:16px;padding:6px 8px}
@@ -115,6 +197,14 @@ function horcher(sr){let lt=null,h=[],an=null,ruhe=-9;const H=512,V=Math.ceil(.2
       else if(h.length>=V&&z-ruhe>.22){const m=Math.max(...h);if(l>1.15*m){an=[z,l,m];ruhe=z;}}
       h.push(l);if(h.length>V)h.shift();}
     aus.laut=laut;return aus;};}
+/* Schläge auch im lauten Nachklang hören: zusätzlich zählt das kurze helle Tock (Höhenanteil springt an). Gibt [Zeit, Pegel, Tock] zurück. */
+function tockohr(sr,fein=()=>1){let lt=null,L=[],H=[],an=null,ruhe=-9;const h=256,V=Math.ceil(.16*sr/h);
+  return (buf,t)=>{const aus=[],F=fein(),n=lt==null?0:Math.min(N-1024,Math.round((t-lt)*sr/h)*h);lt=t;aus.l=aus.k=0;
+    for(let e=N-n+h;e<=N;e+=h){let q=0,d=0;for(let i=e-512;i<e;i++)q+=buf[i]*buf[i];for(let i=e-h;i<e;i++){const y=buf[i]-2*buf[i-1]+buf[i-2];d+=y*y;}const l=Math.sqrt(q/512),k=Math.sqrt(d/h),z=t-(N-e)/sr;aus.l=Math.max(aus.l,l);aus.k=Math.max(aus.k,k);
+      if(an){an[1]=Math.max(an[1],l);an[2]=Math.max(an[2],k-an[4]);if(z-an[0]>.05){aus.push([an[0],Math.sqrt(Math.max(0,an[1]**2-an[3]**2)),an[2]]);an=null;}}
+      else if(H.length>=V&&z-ruhe>.16){const ml=Math.max(...L),mh=H.slice(0,-1).reduce((a,b)=>Math.max(a,b),0);if(l>(1+.16*F)*ml||k>(1+.7*F)*mh&&k>.0005*F){an=[z,l,k-mh,ml,mh];ruhe=z;}}
+      L.push(l);H.push(k);if(L.length>V){L.shift();H.shift();}}
+    return aus;};}
 /* Tonleiter: Töne in bekannter Reihenfolge (stufen in Halbtönen über Zunge 1). Je lautem Schlag wird notiert, welche Töne
    dabei stärker wurden. Für jede denkbare Lage v wird die beste aufsteigende Zuordnung Schlag -> Zunge gesucht, höchstens eine je Schlag. */
 function folge(stufen){const G=256,F=[],S=[],K=stufen.length;
@@ -146,7 +236,9 @@ function folge(stufen){const G=256,F=[],S=[],K=stufen.length;
       return b;}};}
 /* Pegel in dB an n Stellen von -spanne bis +spanne Cent um f */
 function kurve(f,spanne,n,sr){const o=new Float32Array(n);for(let x=0;x<n;x++){const k=f*2**(spanne*(2*x/(n-1)-1)/1200)*M/sr,i=Math.floor(k);o[x]=20*Math.log10((mag[i]+(mag[i+1]-mag[i])*(k-i))/(N/4)+1e-7);}return o;}
-return {N,kurve,lauf,spektrum,folge,horcher};})();
+/* wie kurve, aber weich zwischen den Messpunkten (kubisch in dB) für die große Darstellung */
+function fein(f,spanne,n,sr){const o=new Float32Array(n),d=i=>20*Math.log10(mag[i]/(N/4)+1e-7);for(let x=0;x<n;x++){const k=f*2**(spanne*(2*x/(n-1)-1)/1200)*M/sr,i=Math.floor(k),u=k-i,a=d(i-1),b=d(i),c=d(i+1),e=d(i+2);o[x]=b+.5*u*(c-a+u*(2*a-5*b+4*c-e+u*(3*(b-c)+e-a)));}return o;}
+return {N,kurve,fein,lauf,spektrum,folge,horcher,tockohr};})();
 </script>
 <script>{
 const $=i=>document.getElementById(i),NAMEN=['C','Cis','D','Dis','E','F','Fis','G','Gis','A','B','H'],name=m=>NAMEN[m%12]+(Math.floor(m/12)-1);
@@ -170,8 +262,9 @@ const refT=()=>String(S.ref).replace('.',',')+' Hz';
 const U=[[635,1295,543,1120,737,905,912,1130,805,1298],[648,1735,600,1470,733,1393,858,1490,785,1738],[683,535,615,730,735,852,870,720,822,537],[1072,1645,900,1470,940,1360,1085,1355,1190,1550],[275,1512,385,1335,548,1345,570,1470,390,1620],[1328,1200,1140,1120,1047,1200,1110,1315,1290,1328],[140,1148,300,1090,412,1180,340,1290,158,1278],[1237,830,1060,885,1035,995,1120,1055,1295,953],[255,805,410,870,435,985,345,1035,188,937],[1040,617,915,715,935,822,1050,825,1132,692],[485,605,585,710,545,820,430,790,382,668]];
 const pfad=u=>{const p=[];for(let i=0;i<10;i+=2)p.push([u[i],u[i+1]]);let d='M'+p[0];for(let i=0;i<4;i++){const a=p[i-1]||p[i],b=p[i],c=p[i+1],e=p[i+2]||c;d+=`C${b[0]+(c[0]-a[0])/5} ${b[1]+(c[1]-a[1])/5} ${c[0]-(e[0]-b[0])/5} ${c[1]-(e[1]-b[1])/5} ${c}`;}return d+'Z';};
 /* obere Leiste: jedes Tier mit klingendem Ton und Lautstärke; Ausschnitte aus dem Trommelfoto (Mitte x, y, Breite) */
+const BILD=FOTO;
 const B=[[735,1130,270],[715,1545,190],[735,675,190],[1045,1475,190],[433,1455,170],[1188,1225,150],[255,1200,150],[1165,940,150],[310,925,150],[1018,712,150],[478,710,150]];
-$('hoere').innerHTML=B.map(([x,y,w],i)=>`<button data-i="${i}" aria-label="${titel(i)}"><span class="z2"></span><span class="ab"><span></span></span><canvas></canvas><svg viewBox="${x-w/2} ${y-w/2} ${w} ${w}" aria-hidden="true"><image href="${FOTO}" x="50" y="466" width="1363" height="1363" preserveAspectRatio="none"/></svg><span></span></button>`).join('');
+$('hoere').innerHTML=B.map(([x,y,w],i)=>`<button data-i="${i}" aria-label="${titel(i)}"><span class="z2"></span><span class="ab"><span></span></span><canvas></canvas><svg viewBox="${x-w/2} ${y-w/2} ${w} ${w}" aria-hidden="true"><image href="${BILD}" x="50" y="466" width="1363" height="1363" preserveAspectRatio="none"/></svg><span></span></button>`).join('');
 const tasten=[...$('hoere').children],bilder=tasten.map(t=>({c:t.querySelector('canvas'),halt:null}));
 const dran=()=>reihe?reihe.k:wahl;
 const leiste=()=>tasten.forEach((t,i)=>{const c=vergl?vergl.d[i]??null:S.w[i]&&S.ton!=null?cent(S.w[i],i):null,ab=t.children[1],q=ab.firstChild.style,h=Math.min(50,Math.abs(c??0)*1.5);
@@ -190,8 +283,18 @@ function blitz(sr,t){const d=i=>S.ton==null?S.ref*2**(((S.pc??0)+60+Z[i][2]-69)/
   zuletzt=[[t,b,rise[b]],...zuletzt].slice(0,6);aufblitzen(b);}
 function aufblitzen(i){const p=$('blitze').children[i];p.getAnimations().forEach(a=>a.cancel());p.animate([{opacity:.95},{opacity:.7,offset:.25},{opacity:0}],{duration:900,easing:'ease-out'});
   tasten[i].children[3].animate([{transform:'scale(1.35)',boxShadow:'0 0 0 4px #ffc93c'},{transform:'none',boxShadow:'0 0 0 0 #ffc93c'}],{duration:700,easing:'ease-out'});
-  $('spielt').textContent='♪ '+titel(i)+' · '+NAMEN[((S.ton??(S.pc??0)+60)+Z[i][2])%12];clearTimeout(spieltAus);spieltAus=setTimeout(()=>$('spielt').textContent='',2500);}
-function balken(sr){if(sr)blitz(sr,performance.now()/1000);else gang=[];const dpr=Math.min(3,devicePixelRatio||1);bilder.forEach((q,i)=>{const c=q.c,w=Math.round(c.clientWidth*dpr),h=Math.round(c.clientHeight*dpr),g=c.getContext('2d');if(!w||!h)return;if(c.width!==w||c.height!==h){c.width=w;c.height=h;}
+  hoert=i;$('spielt').textContent='♪ '+titel(i)+' · '+NAMEN[((S.ton??(S.pc??0)+60)+Z[i][2])%12];clearTimeout(spieltAus);spieltAus=setTimeout(()=>$('spielt').textContent='',2500);}
+/* Lupe im Zeigerbalken: dasselbe Spektrum groß, waagerecht genau die Zeigerskala von -50 bis +50 Cent */
+let lupeHalt=null,lupeI=null,hoert=null;
+function lupe(sr){const c=$('lupe'),dpr=Math.min(3,devicePixelRatio||1),w=Math.round(c.clientWidth*dpr),h=Math.round(c.clientHeight*dpr),g=c.getContext('2d'),i=wahl??hoert??letzte;if(!w||!h)return;if(c.width!==w||c.height!==h){c.width=w;c.height=h;}
+  const n=161,y=d=>h-Math.max(0,Math.min(1,(d-UNTEN)/(OBEN-UNTEN)))*h*.96,X=k=>k/(n-1)*w;g.clearRect(0,0,w,h);g.fillStyle='rgb(255 250 240/.13)';for(const d of [-60,-40])g.fillRect(0,y(d),w,dpr);for(const q of [-40,-30,-20,-10,10,20,30,40])g.fillRect(w/2+q/100*w,0,dpr,h);
+  g.fillStyle='rgb(255 250 240/.55)';g.fillRect(w/2-dpr/2,0,dpr,h);if(!sr||i==null||lied){lupeHalt=null;return;}if(i!==lupeI){lupeHalt=null;lupeI=i;}
+  let o=null;for(const f of S.ton==null?[48,60,72].map(b=>S.ref*2**((b+(S.pc??0)+Z[i][2]-69)/12)):[soll(i)]){const u=Kern.fein(f,50,n,sr);if(!o||Math.max(...u)>Math.max(...o))o=u;}
+  lupeHalt=lupeHalt?lupeHalt.map((v,k)=>Math.max(o[k],v-.7)):Array.from(o);
+  const farbe=g.createLinearGradient(0,0,w,0);farbe.addColorStop(0,'#9fd6ff');farbe.addColorStop(.5-S.tol/100,'#9fd6ff');farbe.addColorStop(.5-S.tol/140,'#9be29b');farbe.addColorStop(.5+S.tol/140,'#9be29b');farbe.addColorStop(.5+S.tol/100,'#ffc93c');farbe.addColorStop(1,'#ffc93c');
+  g.beginPath();g.moveTo(0,h);o.forEach((d,k)=>g.lineTo(X(k),y(d)));g.lineTo(w,h);g.closePath();g.fillStyle=farbe;g.globalAlpha=.85;g.fill();g.globalAlpha=1;
+  g.beginPath();lupeHalt.forEach((d,k)=>k?g.lineTo(X(k),y(d)):g.moveTo(X(k),y(d)));g.strokeStyle='#fffaf0';g.lineWidth=1.5*dpr;g.lineJoin='round';g.stroke();}
+function balken(sr){lupe(sr);if(sr)blitz(sr,performance.now()/1000);else gang=[];const dpr=Math.min(3,devicePixelRatio||1);bilder.forEach((q,i)=>{const c=q.c,w=Math.round(c.clientWidth*dpr),h=Math.round(c.clientHeight*dpr),g=c.getContext('2d');if(!w||!h)return;if(c.width!==w||c.height!==h){c.width=w;c.height=h;}
   const n=33,y=d=>h-Math.max(0,Math.min(1,(d-UNTEN)/(OBEN-UNTEN)))*h,X=k=>k/(n-1)*w;g.clearRect(0,0,w,h);
   const t=S.tol/SPAN/2*w;g.fillStyle='rgb(155 226 155/.28)';g.fillRect(w/2-t,0,2*t,h);g.fillStyle='rgb(255 250 240/.16)';for(const d of [-60,-40])g.fillRect(0,y(d),w,dpr);
   if(!sr){q.halt=null;return;}
@@ -286,7 +389,7 @@ async function mikro(){if($('mik').disabled)return;$('mik').disabled=true;
   try{strom=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
     ctx=new (window.AudioContext||window.webkitAudioContext)();await ctx.resume();const an=ctx.createAnalyser();an.fftSize=Kern.N;ctx.createMediaStreamSource(strom).connect(an);
     const buf=new Float32Array(Kern.N),L=Kern.lauf(ctx.sampleRate,ziel,live,schlag,()=>balken(ctx.sampleRate),()=>Math.max(.004,(schwelle??0)*.6));let t0=0;
-    const tick=t=>{raf=requestAnimationFrame(tick);if(t-t0<60||t<sperre)return;t0=t;an.getFloatTimeDomainData(buf);if(reihe){Kern.spektrum(buf);balken(ctx.sampleRate);reiheTakt(t/1000,ctx.sampleRate,buf);}else L.takt(t/1000,buf);};raf=requestAnimationFrame(tick);
+    const tick=t=>{raf=requestAnimationFrame(tick);if(t-t0<60||t<sperre)return;t0=t;an.getFloatTimeDomainData(buf);if(lied){Kern.spektrum(buf);liedTakt(t/1000,ctx.sampleRate,buf);}else if(reihe){Kern.spektrum(buf);balken(ctx.sampleRate);reiheTakt(t/1000,ctx.sampleRate,buf);}else L.takt(t/1000,buf);};raf=requestAnimationFrame(tick);
     strom.getTracks()[0].onended=stopp;$('mik').setAttribute('aria-pressed',true);$('mik').classList.add('an');$('melde').textContent='';}
   catch(e){gesperrt=true;if(reihe){reihe=null;$('reihe').textContent='Tonleiter';$('reihe').classList.remove('an');start();trommel();}const n=e?.name;if(strom)stopp();$('melde').textContent=n==='NotFoundError'?'Kein Mikrofon gefunden.':'Kein Mikrofon-Zugriff. Bitte in den Browser-Einstellungen für diese Seite erlauben oder unter „Mehr“ eine Aufnahme messen.';}
   $('mik').disabled=false;}
@@ -307,7 +410,8 @@ $('wav').onchange=async()=>{const f=$('wav').files[0];$('wav').value='';if(!f)re
   $('datei').disabled=false;};
 
 /* Bedienung */
-const tippe=i=>{if(reihe)return;vergl=null;wahl=i;start();trommel();if(!strom&&!gesperrt)mikro();};
+/* Antippen: Sollton kurz vorspielen (das Mikrofon pausiert so lange), danach wird gemessen */
+const tippe=i=>{if(reihe)return;vergl=null;wahl=i;ton(i,soll(i),1.1);sperre=performance.now()+1200;start();trommel();const r=$('rat').textContent;$('rat').textContent='Hör zu, dann spielst du.';setTimeout(()=>{if($('rat').textContent==='Hör zu, dann spielst du.')$('rat').textContent=r;},1200);if(!strom&&!gesperrt)mikro();};
 $('auto').onclick=()=>{if(reihe)return;$('menue').close();vergl=null;wahl=null;start();trommel();};
 $('trommel').onclick=e=>{const g=e.target.closest('.z');if(g)tippe(+g.dataset.i);};
 $('trommel').onkeydown=e=>{const g=e.target.closest('.z');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();const i=g.dataset.i;tippe(+i);$('trommel').querySelector(`[data-i="${i}"]`).focus();}};
@@ -320,15 +424,361 @@ $('anp').onclick=()=>{if($('anp').textContent==='Anpassen')anpassen();else{S.ref
 $('ref').onchange=()=>{vergl=null;if($('ref').value==='auto'){const ok=anpassen();if(ok)vergl=vergleiche();start();trommel();if(!ok)$('rat').textContent='Dafür brauche ich mindestens drei gemessene Zungen. Spiel zuerst die Tonleiter.';return;}S.ref=+$('ref').value;S.basis=null;rechne();sichern();start();trommel();};
 $('band').onchange=()=>{S.band=+$('band').value;sichern();trommel();};
 $('tol').onchange=()=>{vergl=null;S.tol=+$('tol').value;sichern();start();trommel();};
-$('soll').onclick=async()=>{const i=wahl??letzte;if(i==null){$('rat').textContent='Erst ein Tier antippen, dann hörst du seinen Sollton.';return;}
-  if(performance.now()<sperre)return;sperre=performance.now()+2400;$('soll').classList.add('an');setTimeout(()=>$('soll').classList.remove('an'),2000);const c=new (window.AudioContext||window.webkitAudioContext)();await c.resume();const g=c.createGain();g.connect(c.destination);
-  g.gain.setValueAtTime(0,c.currentTime);g.gain.linearRampToValueAtTime(.4,c.currentTime+.02);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+2);
-  [[1,1],[2,.25]].forEach(([k,a])=>{const o=c.createOscillator(),v=c.createGain();v.gain.value=a;o.frequency.value=soll(i)*k;o.connect(v).connect(g);o.start();o.stop(c.currentTime+2);});
-  setTimeout(()=>c.close(),2300);};
+$('soll').onclick=()=>{const i=wahl??letzte;if(i==null){$('rat').textContent='Erst ein Tier antippen, dann hörst du seinen Sollton.';return;}
+  if(performance.now()<sperre)return;sperre=performance.now()+2400;$('soll').classList.add('an');setTimeout(()=>$('soll').classList.remove('an'),2000);ton(i,soll(i));};
 let undo=null;$('weg').onclick=()=>{vergl=null;if(undo){S.w=undo.w;S.alt=undo.alt;undo=null;}else{if(!Object.keys(S.w).length)return;undo={w:S.w,alt:S.alt};S.w={};S.alt={};}$('weg').textContent=undo?'Löschen rückgängig':'Messungen löschen';sichern();start();trommel();};
 $('kop').onclick=async()=>{const k=Object.keys(S.w);if(!k.length){$('kop').textContent='Noch nichts gemessen';setTimeout(()=>$('kop').textContent='Werte kopieren',1800);return;}
   const t=`Zungentrommel, C klingt als ${name(S.ton)}, a′ = ${refT()}\n`+k.map(i=>`${titel(i)} (${klingt(i)}): ${fmt(cent(S.w[i],i))} Cent, ${S.w[i].toFixed(1)} Hz`).join('\n');
   try{await navigator.clipboard.writeText(t);$('kop').textContent='Kopiert';}catch(e){$('kopie').hidden=false;$('kopie').value=t;$('kopie').select();$('kop').textContent='Unten markiert, bitte kopieren';}
   setTimeout(()=>$('kop').textContent='Werte kopieren',2500);};
-rechne();start();trommel();balken(null);addEventListener('resize',()=>{if(!strom)balken(null);});
+/* ---------- Lieder ----------
+   Je Zeile "Silben|Töne": 1-7 = Do bis Ti, Komma = tief, ’ = hoch, :x = Länge in Schlägen (ohne Angabe 1). "_" = gebundener Ton ohne Silbe.
+   Melodien und Texte sind alle alt und gemeinfrei. */
+function lied_aus(o){return {...o,noten:o.zeilen.flatMap((a,l)=>a.map((n,k)=>({...n,l,k})))};}
+const LIEDER=[
+['Alle meine Entchen',120,'Al le mei ne Ent chen|1 2 3 4 5:2 5:2','schwim men auf dem See|6 6 6 6 5:4','schwim men auf dem See|6 6 6 6 5:4','Köpf chen in das Was ser|4 4 4 4 3:2 3:2','Schwänz chen in die Höh|2 2 2 2 1:4'],
+['Summ, summ, summ',190,'Summ summ summ|5:2 4:2 3:4','Bien chen summ he rum|2 3 4 2 1:4','Ei wir tun dir nichts zu lei de|3 4 5 3 2 3 4 2','flieg nur aus in Wald und Hei de|3 4 5 3 2 3 4 2','Summ summ summ|5:2 4:2 3:4','Bien chen summ he rum|2 3 4 2 1:4'],
+['Hänschen klein',130,'Häns chen klein ging al lein|5 3 3:2 4 2 2:2','in die wei te Welt hi nein|1 2 3 4 5 5 5:2','Stock und Hut steht ihm gut|5 3 3:2 4 2 2:2','ist gar wohl ge mut|1 3 5 5 1:4','A ber Mut ter wei net sehr|2 2 2 2 2 3 4:2','hat ja nun kein Häns chen mehr|3 3 3 3 3 4 5:2','Da be sinnt sich das Kind|5 3 3:2 4 2 2:2','läuft nach Haus ge schwind|1 3 5 5 1:4'],
+['ABC-Lied',120,'A B C D E F G|1 1 5 5 6 6 5:2','H I J K L M N O P|4 4 3 3 2:.5 2:.5 2:.5 2:.5 1:2','Q R S T U V|5 5 4:2 3 3 2:2','W X Yp si lon Z|5 5 4 4 3:2 2:2','So das war das A B C|1 1 5 5 6 6 5:2','und nun sing mal mit mir|4 4 3 3 2:2 1:2'],
+['Old MacDonald',130,'Old Mac Do nald had a farm|1 1 1 5, 6, 6, 5,:2','E I E I O|3 3 2 2 1:3','And on that farm he had a cow|5, 1 1 1 5, 6, 6, 5,:2','E I E I O|3 3 2 2 1:4'],
+['Bruder Jakob',110,'Bru der Ja kob|1 2 3 1','Bru der Ja kob|1 2 3 1','Schläfst du noch|3 4 5:2','Schläfst du noch|3 4 5:2','Hörst du nicht die Glo cken|5:.5 6:.5 5:.5 4:.5 3 1','Hörst du nicht die Glo cken|5:.5 6:.5 5:.5 4:.5 3 1','Ding dang dong|1 5, 1:2','Ding dang dong|1 5, 1:2'],
+['Der Kuckuck und der Esel',130,'Der Ku ckuck und der E sel|5 3 5 3 5 4 4:2','die hat ten ein mal Streit|4 2 4 2 4 3:3','wer _ wohl am bes ten sän ge|5:.5 4:.5 3 3 3 3 4 4:2','wer _ wohl am bes ten sän ge|4:.5 3:.5 2 2 2 2 3 3:2','zur schö nen Mai en zeit|1 1 2 3 4 5:3','zur schö nen Mai en zeit|4 3 3 2 2 1:3'],
+['Fuchs, du hast die Gans gestohlen',160,'Fuchs du hast die Gans ge stoh len|1 2 3 4 5 5 5 5','gib sie wie der her|6 4 1’ 6 5:4','gib sie wie der her|6 4 1’ 6 5:4','Sonst wird dich der Jä ger ho len|5 4 4 4 4 3 3 3','mit dem Schieß ge wehr|3 2 3 2 1:4','sonst wird dich der Jä ger ho len|5 4 4 4 4 3 3 3','mit dem Schieß ge wehr|3 2 3 2 1:4'],
+['Alle Vögel sind schon da',110,'Al le Vö gel|1:1.5 3:.5 5 1’','sind schon _ da|6 1’:.5 6:.5 5:2','al le Vö gel al le|4:1.5 6:.5 3 1 2:2 1:2','Welch ein Sin gen Mu si _ ziern|5 5 4 4 3 5:.5 3:.5 2:2','Pfei fen Zwit schern Ti ri _ liern|5 5 4 4 3 5:.5 3:.5 2:2','Früh ling will nun|1:1.5 3:.5 5 1’','ein mar _ schiern|6 1’:.5 6:.5 5:2','kommt mit Sang und Schal le|4:1.5 5:.5 3 1 2:2 1:2'],
+['Zum Geburtstag viel Glück',110,'Zum Ge burts tag viel Glück|5,:.75 5,:.25 6, 5, 1 7,:2','zum Ge burts tag viel Glück|5,:.75 5,:.25 6, 5, 2 1:2','zum Ge burts tag lie bes Kind|5,:.75 5,:.25 5 3 1 7, 6,:2','zum Ge burts tag viel Glück|4:.75 4:.25 3 1 2 1:2'],
+/* Seite 2: überlieferte Kinderlieder aus dem Heft zur Trommel, ohne Text */
+['Drei Bären',120,'1 1 1 1 3 5:.5 5:.5 3 1','5 5 3:2 5 5 3:2','1 1 1:2 5 5 3 1','5 5 5:2 5 5 3 1','5 5 5:2 5 5 3 1','5 5:.5 5:.5 6 5 1’ 5 1’ 5','3 2 1:2'],
+['Der Maler',190,'5 3 5 3 5 3 1:2','2 4 3 2 5:4','5 3 5 3 5 3 1:2','2 4 3 2 1:4','2 2 4 4 3 1 5:2','2 4 3 2 5:4','5 3 5 3 5 3 1:2','2 4 3 2 1:4'],
+['Der kleine Esel',190,'1 1 1 3 5 5 5 5','6 6 6 1’ 5:4','4 4 4 6 3 3 3 3','2 2 2 2 5:3 5','1 1 1 3 5 5 5 5','6 6 6 1’ 5:4','4 4 4 6','3:.5 3:.5 3:.5 3:.5 3 3','2 2 2 3 1:4']
+].map(([name,bpm,...z],id)=>{const zeilen=z.map(x=>{const [n,t='']=x.split('|').reverse(),w=t.split(' ');return n.split(' ').map((q,k)=>{const m=q.match(/^(\d)([,’]?)(?::([\d.]+))?$/),o=m[2]===','?-1:m[2]?1:0;return {i:Z.findIndex(a=>a[0]===m[1]&&a[1]===o),d:+(m[3]||1),t:w[k]==='_'?'':w[k]};});});return lied_aus({id,name,bpm,zeilen});});
+/* Bilder für Kinder, die noch nicht lesen: je Lied eins, dazu die Knöpfe. Alles auf 100 x 100 gezeichnet. */
+const D='#2a1218',AUGE=(x,y,q=4)=>`<circle cx="${x}" cy="${y}" r="${q}" fill="${D}"/><circle cx="${x+q*.35}" cy="${y-q*.35}" r="${q*.35}" fill="#fff"/>`,BACKE=(x,y)=>`<ellipse cx="${x}" cy="${y}" rx="5" ry="3.4" fill="#ff8fa3" opacity=".8"/>`,LACH=(x,y,b=6)=>`<path d="M${x-b} ${y}q${b} ${b*1.1} ${b*2} 0" fill="none" stroke="${D}" stroke-width="2.6" stroke-linecap="round"/>`;
+const MAL={
+ente:`<path d="M8 80q10-8 21 0t21 0 21 0 21 0v14H8z" fill="#5bb8f0"/><path d="M15 54q8 6 18 4 6-10 22-8l4 4q26 0 25 14-2 14-30 14-32 0-39-28z" fill="#ffd23f"/><path d="M32 60q14-8 26 2-6 12-20 8z" fill="#f0b21f"/><circle cx="66" cy="38" r="19" fill="#ffd23f"/><path d="M80 35q15-1 16 5-4 7-17 5z" fill="#ff8a30"/><path d="M62 20q0-9 7-11-2 6 1 10z" fill="#ffd23f"/>${AUGE(70,34,4.4)}${BACKE(62,45)}`,
+biene:`<ellipse cx="42" cy="29" rx="15" ry="21" transform="rotate(-22 42 29)" fill="#d9f1ff" stroke="#9cc9e6" stroke-width="2.5"/><ellipse cx="62" cy="28" rx="13" ry="19" transform="rotate(18 62 28)" fill="#d9f1ff" stroke="#9cc9e6" stroke-width="2.5"/><path d="M12 60l-9 3 9 5z" fill="${D}"/><ellipse cx="46" cy="62" rx="36" ry="26" fill="#ffd23f"/><path d="M27 40.500q-9 21 0 43 6 2.500 10 3-9-24 0-49-5 .8-10 3zM47 36q-8 26 0 52h10q-8-26 0-50-5-2-10-2z" fill="${D}"/><path d="M72 40q2-14 11-16M80 44q5-10 14-10" fill="none" stroke="${D}" stroke-width="3" stroke-linecap="round"/><circle cx="84" cy="23" r="4" fill="${D}"/><circle cx="95" cy="34" r="4" fill="${D}"/>${AUGE(72,57,4.6)}${BACKE(66,68)}${LACH(75,67,4)}`,
+hans:`<path d="M90 96L78 22" stroke="#8a5a2b" stroke-width="5" stroke-linecap="round"/><circle cx="78" cy="20" r="13" fill="#ff5a5f"/><circle cx="73" cy="17" r="2.500" fill="#fff"/><circle cx="82" cy="15" r="2.500" fill="#fff"/><circle cx="80" cy="25" r="2.500" fill="#fff"/><path d="M20 98q0-26 25-26t25 26z" fill="#3aa65a"/><path d="M36 74v24M55 74v24" stroke="#8a5a2b" stroke-width="5"/><path d="M66 80l18-14" stroke="#ffd9b3" stroke-width="8" stroke-linecap="round"/><circle cx="45" cy="52" r="21" fill="#ffd9b3"/><path d="M24 50q0-10 6-14l30 0q7 5 6 14-5-7-9-8-18 4-33 8z" fill="#8a5a2b"/><path d="M14 40q31-12 62 0-6 5-10 3-20-6-42 0-6 2-10-3z" fill="#2f7d46"/><path d="M27 36q2-23 18-23t18 23q-18-5-36 0z" fill="#3aa65a"/><path d="M60 26q12-8 10-20-13 4-14 17z" fill="#ff5a5f"/>${AUGE(38,55,3.400)}${AUGE(53,55,3.400)}${BACKE(33,63)}${BACKE(58,63)}${LACH(45.500,63,5)}`,
+stern:`<path d="M50 7l12.500 27 29.500 3.500-22 20 6 29.500L50 72.500 24 87l6-29.500-22-20L37.500 34z" fill="#ffd23f" stroke="#ffd23f" stroke-width="7" stroke-linejoin="round"/>${AUGE(41,48,4.400)}${AUGE(59,48,4.400)}${BACKE(34,57)}${BACKE(66,57)}${LACH(50,56,6)}<circle cx="12" cy="16" r="3.500" fill="#fff"/><circle cx="90" cy="20" r="2.600" fill="#fff"/><circle cx="90" cy="84" r="3.500" fill="#fff"/><circle cx="9" cy="78" r="2.600" fill="#fff"/>`,
+kuh:`<path d="M26 26q-10-4-9-17 9 1 15 11zM74 26q10-4 9-17-9 1-15 11z" fill="#f3e2c0"/><path d="M24 36Q8 28 3 38q6 14 22 11zM76 36q16-8 21 2-6 14-22 11z" fill="#fff"/><path d="M50 14q29 0 28 32l-4 30H26l-4-30Q21 14 50 14z" fill="#fff"/><path d="M50 14q29 0 28 32l-1 7q-15 4-20-9-4-14 2-29-5-1-9-1z" fill="#4a3a3d"/><path d="M22 48q8 2 10-6t-3-20q-7 7-7 24z" fill="#4a3a3d"/><ellipse cx="50" cy="74" rx="28" ry="19" fill="#ffb3bf"/><ellipse cx="40" cy="71" rx="3.400" ry="4.600" fill="#b55a6c"/><ellipse cx="60" cy="71" rx="3.400" ry="4.600" fill="#b55a6c"/>${LACH(50,81,8)}<circle cx="38" cy="46" r="6.500" fill="#fff"/><circle cx="62" cy="46" r="6.500" fill="#fff"/>${AUGE(38,46,4.400)}${AUGE(62,46,4.400)}`,
+glocke:`<path d="M12 40q-8 14 0 28M22 44q-5 10 0 20M88 40q8 14 0 28M78 44q5 10 0 20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".85"/><circle cx="50" cy="15" r="7" fill="none" stroke="#e09a12" stroke-width="5"/><circle cx="50" cy="82" r="9" fill="#e09a12"/><path d="M50 20q22 0 23 28 0 16 9 22 2 8-5 8H23q-7 0-5-8 9-6 9-22 1-28 23-28z" fill="#ffd23f"/><path d="M36 30q-5 8-5 24" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".7"/><path d="M19 70h62" stroke="#e09a12" stroke-width="5"/>${AUGE(43,50,4)}${AUGE(59,50,4)}${LACH(51,58,5)}`,
+esel:`<path d="M34 40Q16 24 20 4q15 4 22 30zM60 36Q62 12 78 4q6 18-8 36z" fill="#8b93a3"/><path d="M34 33Q24 22 25 12q8 5 12 20zM64 33q2-14 10-20 2 12-6 23z" fill="#ffb3bf"/><path d="M50 26q24 0 22 28l-4 26q-4 16-18 16T32 80l-4-26q-2-28 22-28z" fill="#9aa3b5"/><path d="M50 60q21 0 20 18-3 19-20 19T30 78q-1-18 20-18z" fill="#eef0f4"/><path d="M42 28q8-12 16 0-3 12-8 12t-8-12z" fill="#5b6270"/><ellipse cx="42" cy="74" rx="2.800" ry="4" fill="#5b6270"/><ellipse cx="58" cy="74" rx="2.800" ry="4" fill="#5b6270"/>${LACH(50,84,8)}${AUGE(39,52,4.600)}${AUGE(61,52,4.600)}`,
+fuchs:`<path d="M12 8q16 2 26 18L16 48Q8 26 12 8zM88 8Q72 10 62 26l22 22q8-22 4-40z" fill="#f0792a"/><path d="M18 17q8 3 13 11l-11 11q-4-12-2-22zM82 17q-8 3-13 11l11 11q4-12 2-22z" fill="${D}"/><path d="M50 22q38 0 38 30-10 22-38 42Q22 74 12 52q0-30 38-30z" fill="#f0792a"/><path d="M12 52q22-4 38 24 16-28 38-24-10 22-38 42Q22 74 12 52z" fill="#fff"/><ellipse cx="50" cy="87" rx="8" ry="6.500" fill="${D}"/>${AUGE(33,49,5)}${AUGE(67,49,5)}${BACKE(26,62)}${BACKE(74,62)}`,
+vogel:`<path d="M2 84q48-10 96 0" fill="none" stroke="#8a5a2b" stroke-width="6" stroke-linecap="round"/><path d="M84 80q2-14 13-15-1 13-13 15z" fill="#3aa65a"/><path d="M20 78v6M29 78v6M62 78v7M72 78v7" stroke="#ff8a30" stroke-width="3.500"/><path d="M50 62L42 84 34 66z" fill="#d63c45"/><circle cx="24" cy="60" r="19" fill="#ff5a5f"/><ellipse cx="22" cy="66" rx="10" ry="10" fill="#ffe1c9"/><path d="M4 55l-1 8 8-1z" fill="#ffb000"/>${AUGE(16,54,3.600)}<path d="M92 50q8 14 5 30-10-4-14-14z" fill="#2b86c9"/><circle cx="66" cy="51" r="28" fill="#4bb0f0"/><ellipse cx="60" cy="61" rx="15" ry="14" fill="#fff"/><path d="M78 46q12 12-2 26-12-10 2-26z" fill="#2b86c9"/><path d="M35 44l-1 12 12-2z" fill="#ffb000"/><path d="M64 24q-1-10 8-14 0 7 3 12z" fill="#4bb0f0"/>${AUGE(54,42,4.800)}`,
+torte:`<path d="M28 16v22M50 12v24M72 16v22" stroke="#8fd3ff" stroke-width="6" stroke-linecap="round"/><path d="M28 2q8 9 0 14-8-5 0-14zM50-2q8 9 0 14-8-5 0-14zM72 2q8 9 0 14-8-5 0-14z" fill="#ffb000"/><rect x="14" y="36" width="72" height="52" rx="10" fill="#ffd9e2"/><path d="M14 46q0-10 10-10h52q10 0 10 10v8q-6 10-12 0-6 14-12 2-6 10-12 0-6 14-12 0-6 8-12 0-6 10-12-2z" fill="#ff6f8d"/><path d="M14 72h72" stroke="#ff6f8d" stroke-width="5"/><ellipse cx="50" cy="91" rx="46" ry="6" fill="#fff"/><circle cx="38" cy="65" r="0"/>${AUGE(41,63,3.400)}${AUGE(59,63,3.400)}${LACH(50,65,4)}`,
+psst:`<circle cx="50" cy="50" r="46" fill="#ffd23f"/><path d="M50 4a46 46 0 0 1 0 92q26-14 26-46T50 4z" fill="#f0b21f" opacity=".45"/>${AUGE(33,41,6.500)}${AUGE(67,41,6.500)}<path d="M22 27q9-8 19-3M59 24q10-5 19 3" fill="none" stroke="${D}" stroke-width="4" stroke-linecap="round"/><ellipse cx="22" cy="58" rx="8" ry="5.500" fill="#ff8fa3" opacity=".8"/><ellipse cx="78" cy="58" rx="8" ry="5.500" fill="#ff8fa3" opacity=".8"/><ellipse cx="50" cy="67" rx="7" ry="8" fill="${D}"/><path d="M43 57q0-7 7-7t7 7v24q16-3 22 5 5 9-4 17-10 9-27 7-16-2-15-20z" fill="#ffd9b3" stroke="${D}" stroke-width="3.500" stroke-linejoin="round"/><path d="M58 90h16M59 99h13" stroke="${D}" stroke-width="3" stroke-linecap="round"/>`,
+kuss:`<circle cx="50" cy="50" r="46" fill="#ffd23f"/><path d="M50 4a46 46 0 0 1 0 92q26-14 26-46T50 4z" fill="#f0b21f" opacity=".45"/><path d="M24 44q8-10 17 0M59 44q8-10 17 0" fill="none" stroke="${D}" stroke-width="5" stroke-linecap="round"/><path d="M47 59q10-1 9 5-1 4-7 5 7 1 7 5 0 6-9 5" fill="none" stroke="${D}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`,
+herz:`<path d="M50 88Q8 58 8 34 8 12 28 12q15 0 22 16 7-16 22-16 20 0 20 22 0 24-42 54z" fill="#ff4d6d"/><path d="M24 26q-6 5-5 13" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".7"/>`,
+stueck:`<path d="M18 34h18q-5-6-5-11a13 13 0 0 1 26 0q0 5-5 11h20v20q6-5 11-5a13 13 0 0 1 0 26q-5 0-11-5v20H18z" fill="#5fc98a" stroke="#3a9f66" stroke-width="4" stroke-linejoin="round"/>${AUGE(35,58,4.4)}${AUGE(55,58,4.4)}${BACKE(29,68)}${BACKE(61,68)}${LACH(45,67,5)}`,
+trommel:`<path d="M10 52v18q0 21 40 21t40-21V52z" fill="#2b86c9"/><path d="M10 66q4 16 40 16t40-16" fill="none" stroke="#ffc93c" stroke-width="5"/><ellipse cx="50" cy="52" rx="40" ry="17" fill="#8fd6ff"/><path d="M37 46q-9 6 0 12M63 46q9 6 0 12M44 60q6 6 12 0" fill="none" stroke="#2b86c9" stroke-width="4" stroke-linecap="round"/><path d="M16 8l24 34M84 8L60 42" stroke="#e0a45c" stroke-width="7" stroke-linecap="round"/><circle cx="41" cy="43" r="9" fill="#ff5a5f"/><circle cx="59" cy="43" r="9" fill="#ff5a5f"/>`,
+krone:`<path d="M12 78L6 30l24 18L50 14l20 34 24-18-6 48z" fill="#ffc93c" stroke="#e09a12" stroke-width="5" stroke-linejoin="round"/><path d="M13 88h74" stroke="#e09a12" stroke-width="9" stroke-linecap="round"/><circle cx="50" cy="62" r="7" fill="#ff4d6d"/><circle cx="28" cy="64" r="5" fill="#4bb0f0"/><circle cx="72" cy="64" r="5" fill="#4bb0f0"/><circle cx="6" cy="28" r="5" fill="#ffc93c"/><circle cx="50" cy="11" r="5" fill="#ffc93c"/><circle cx="94" cy="28" r="5" fill="#ffc93c"/>`,
+maus:`<path d="M80 74q18 4 14-16" fill="none" stroke="#ff9aa8" stroke-width="4" stroke-linecap="round"/><circle cx="26" cy="30" r="19" fill="#b9bfcc"/><circle cx="26" cy="30" r="11" fill="#ffb3bf"/><circle cx="74" cy="30" r="19" fill="#b9bfcc"/><circle cx="74" cy="30" r="11" fill="#ffb3bf"/><path d="M50 28q32 0 32 30 0 26-32 32-32-6-32-32 0-30 32-30z" fill="#cdd2dd"/><circle cx="50" cy="74" r="6" fill="#ff6f8d"/>${AUGE(37,55,6)}${AUGE(63,55,6)}`,
+elefant:`<path d="M28 20Q0 10 2 46q2 28 28 24zM72 20q28-10 26 26-2 28-28 24z" fill="#7f9bc4"/><path d="M28 28Q10 24 11 46q2 16 18 14zM72 28q18-4 17 18-2 16-18 14z" fill="#ffb3bf"/><path d="M50 10q30 0 28 34-2 24-16 26v14q0 14-16 14-10 0-10-9 0-6 6-6 6 0 5-13-26-3-25-26Q20 10 50 10z" fill="#9db7dd"/><path d="M40 62h20M41 71h19" stroke="#7f9bc4" stroke-width="3.500" stroke-linecap="round"/>${AUGE(37,40,5)}${AUGE(63,40,5)}${BACKE(31,52)}${BACKE(69,52)}`,
+baeren:`<g><circle cx="17" cy="20" r="9" fill="#9a6238"/><circle cx="47" cy="20" r="9" fill="#9a6238"/><circle cx="32" cy="38" r="24" fill="#9a6238"/><ellipse cx="32" cy="47" rx="11" ry="8.500" fill="#f0d2ab"/><ellipse cx="32" cy="43" rx="4" ry="3" fill="${D}"/>${AUGE(23,35,3.400)}${AUGE(41,35,3.400)}</g><g><circle cx="59" cy="32" r="8" fill="#c98a55"/><circle cx="87" cy="32" r="8" fill="#c98a55"/><circle cx="73" cy="48" r="22" fill="#c98a55"/><ellipse cx="73" cy="56" rx="10" ry="8" fill="#fbe5c8"/><ellipse cx="73" cy="52.500" rx="3.600" ry="2.800" fill="${D}"/>${AUGE(65,46,3.200)}${AUGE(81,46,3.200)}<path d="M80 26l12-7v13zM80 26L68 19v13z" fill="#ff5a7a"/></g><g><circle cx="34" cy="64" r="6.500" fill="#e8b176"/><circle cx="56" cy="64" r="6.500" fill="#e8b176"/><circle cx="45" cy="78" r="18" fill="#e8b176"/><ellipse cx="45" cy="85" rx="8" ry="6.500" fill="#fff2de"/><ellipse cx="45" cy="82" rx="3" ry="2.300" fill="${D}"/>${AUGE(38,76,3)}${AUGE(52,76,3)}</g>`,
+maler:`<path d="M6 14h60v44q-8 10-14 0-6 12-13 0-6 16-14 2-6 8-19 0z" fill="#4bb0f0"/><rect x="8" y="6" width="66" height="22" rx="9" fill="#fff"/><rect x="8" y="17" width="66" height="11" rx="5" fill="#4bb0f0"/><path d="M74 17h12v24H56v12" fill="none" stroke="#6b7280" stroke-width="5" stroke-linejoin="round"/><rect x="49" y="50" width="14" height="42" rx="7" fill="#ff7a4d"/><path d="M70 66h26l-4 28H74z" fill="#ffc93c"/><ellipse cx="83" cy="66" rx="13" ry="4.500" fill="#4bb0f0"/><path d="M71 64q12-22 24 0" fill="none" stroke="#6b7280" stroke-width="3"/>`,
+esel2:`<path d="M22 60q-14 0-14 18" fill="none" stroke="#7a5236" stroke-width="5" stroke-linecap="round"/><path d="M4 76h9l-3 13z" fill="#4a3020"/><path d="M28 72v22M40 74v20M58 74v20M69 70v24" stroke="#8d6242" stroke-width="9" stroke-linecap="round"/><path d="M20 62q0-16 18-16h26l12-20 14 10-10 34q-4 10-16 10H36q-16 0-16-18z" fill="#a87650"/><path d="M36 46h24v16q-12 8-24 0z" fill="#ff5a7a"/><path d="M36 52h24" stroke="#ffc93c" stroke-width="4"/><path d="M70 28Q62 12 68 2q10 8 11 22zM80 24q0-14 9-20 5 12-1 24z" fill="#a87650"/><path d="M72 24q-3-9-2-14 4 5 5 12zM83 22q1-8 4-11 1 7-1 12z" fill="#ffb3bf"/><path d="M68 22q16-8 24 8l6 14q2 10-9 10-8 0-14-10z" fill="#a87650"/><path d="M89 34q9 6 9 14-2 7-10 6-7-2-8-10z" fill="#f3dcc2"/><circle cx="93" cy="46" r="1.800" fill="${D}"/>${AUGE(81,32,3.600)}<path d="M66 30q-8 6-10 16" fill="none" stroke="#4a3020" stroke-width="6" stroke-linecap="round"/>`,
+note:`<path d="M36 74V20l46-10v52" fill="none" stroke="#fff" stroke-width="8" stroke-linejoin="round"/><path d="M36 34l46-10" stroke="#fff" stroke-width="8"/><ellipse cx="25" cy="76" rx="15" ry="11.500" fill="#fff"/><ellipse cx="71" cy="64" rx="15" ry="11.500" fill="#fff"/>${AUGE(20,75,3)}${AUGE(30,75,3)}${AUGE(66,63,3)}${AUGE(76,63,3)}`,
+sonne:`<g stroke="#ffb000" stroke-width="7" stroke-linecap="round"><path d="M50 4v10M50 86v10M4 50h10M86 50h10M17 17l7 7M76 76l7 7M17 83l7-7M76 24l7-7"/></g><circle cx="50" cy="50" r="29" fill="#ffd23f"/>${AUGE(40,46,4.500)}${AUGE(60,46,4.500)}${BACKE(33,56)}${BACKE(67,56)}${LACH(50,55,7)}`,
+mond:`<path d="M62 6a44 44 0 1 0 28 62A38 38 0 0 1 62 6z" fill="#ffe08a"/><path d="M30 46q6-5 12 0" fill="none" stroke="${D}" stroke-width="3.500" stroke-linecap="round"/>${BACKE(32,60)}${LACH(43,60,5)}<path d="M78 20l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z" fill="#fff"/>`,
+blume:`<path d="M50 56v40" stroke="#3aa65a" stroke-width="7" stroke-linecap="round"/><path d="M50 84q-4-16-22-16 2 18 22 16zM50 90q4-14 20-14-2 16-20 14z" fill="#3aa65a"/><g fill="#ff7fa3"><circle cx="50" cy="16" r="13"/><circle cx="70" cy="29" r="13"/><circle cx="63" cy="52" r="13"/><circle cx="37" cy="52" r="13"/><circle cx="30" cy="29" r="13"/></g><circle cx="50" cy="36" r="16" fill="#ffd23f"/>${AUGE(44,34,3.200)}${AUGE(56,34,3.200)}${LACH(50,40,4)}`,
+rakete:`<path d="M50 2q24 20 20 58H30Q26 22 50 2z" fill="#fff"/><path d="M50 2q12 10 17 26H33Q38 12 50 2z" fill="#ff5a5f"/><path d="M30 44L14 68l17-3zM70 44l16 24-17-3z" fill="#ff5a5f"/><circle cx="50" cy="42" r="10" fill="#4bb0f0" stroke="${D}" stroke-width="3"/><path d="M38 62h24q2 18-12 34-14-16-12-34z" fill="#ffb000"/><path d="M44 62h12q1 10-6 20-7-10-6-20z" fill="#fff3b0"/>`,
+treppe:`<rect x="6" y="68" width="19" height="26" rx="6" fill="#9be29b"/><rect x="29" y="48" width="19" height="46" rx="6" fill="#ffe08a"/><rect x="52" y="28" width="19" height="66" rx="6" fill="#ffb25a"/><rect x="75" y="8" width="19" height="86" rx="6" fill="#ff7a6b"/>`,
+rec:`<circle cx="50" cy="50" r="42" fill="#fffaf0"/><circle cx="50" cy="50" r="27" fill="#e8333f"/>`,
+haken:`<path d="M18 54l22 22 42-48" fill="none" stroke="${D}" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>`,
+eimer:`<path d="M22 32h56l-5 54q-1 7-8 7H35q-7 0-8-7z" fill="#fffaf0"/><path d="M14 27h72M40 27v-9h20v9" fill="none" stroke="#fffaf0" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M41 44v34M59 44v34" stroke="#4c0f1d" stroke-width="6" stroke-linecap="round"/>`,
+zurueck:`<path d="M30 14L12 34l20 18" fill="none" stroke="#fffaf0" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 34h40q30 0 30 26 0 24-28 26H34" fill="none" stroke="#fffaf0" stroke-width="11" stroke-linecap="round"/>`,
+plus:`<path d="M50 24v52M24 50h52" stroke="#fffaf0" stroke-width="12" stroke-linecap="round"/>`,
+links:`<path d="M62 18L30 50l32 32" fill="none" stroke="#fffaf0" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>`,
+rechts:`<path d="M38 18l32 32-32 32" fill="none" stroke="#fffaf0" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>`,
+haus:`<path d="M12 52L50 16l38 36" fill="none" stroke="#fffaf0" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 54v32h18V64h16v22h18V54L50 30z" fill="#fffaf0"/>`,
+kacheln:`<rect x="10" y="10" width="36" height="36" rx="10" fill="#ffc93c"/><rect x="54" y="10" width="36" height="36" rx="10" fill="#7fd0ff"/><rect x="10" y="54" width="36" height="36" rx="10" fill="#9be29b"/><rect x="54" y="54" width="36" height="36" rx="10" fill="#ff8fa3"/>`,
+play:`<path d="M32 20v60l48-30z" fill="${D}" stroke="${D}" stroke-width="12" stroke-linejoin="round"/>`,
+stopp:`<rect x="24" y="24" width="52" height="52" rx="10" fill="${D}"/>`,
+schnecke:`<path d="M8 84h64q18 0 18-20V44" fill="none" stroke="#ffe1a8" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M84 42l-6-16M92 42l5-16" stroke="#ffe1a8" stroke-width="4.500" stroke-linecap="round"/><circle cx="78" cy="24" r="4.500" fill="#ffe1a8"/><circle cx="97" cy="24" r="4.500" fill="#ffe1a8"/><circle cx="42" cy="54" r="29" fill="#ff8a5c"/><path d="M42 54q0-9 9-9 11 1 11 13-2 14-19 14-18-2-18-19Q28 33 46 32" fill="none" stroke="#b5482a" stroke-width="6" stroke-linecap="round"/>${AUGE(87,56,3)}`,
+neu:`<path d="M80 50a30 30 0 1 1-10-22" fill="none" stroke="#fffaf0" stroke-width="12" stroke-linecap="round"/><path d="M80 10v26H54z" fill="#fffaf0" stroke="#fffaf0" stroke-width="5" stroke-linejoin="round"/>`,
+mikro:`<rect x="36" y="8" width="28" height="50" rx="14" fill="${D}"/><path d="M22 46q0 28 28 28t28-28M50 76v14M34 91h32" fill="none" stroke="${D}" stroke-width="8" stroke-linecap="round"/>`,
+stumm:`<g opacity=".55"><rect x="36" y="8" width="28" height="50" rx="14" fill="#fffaf0"/><path d="M22 46q0 28 28 28t28-28M50 76v14M34 91h32" fill="none" stroke="#fffaf0" stroke-width="8" stroke-linecap="round"/></g><path d="M14 14l72 74" stroke="#ff8fa3" stroke-width="10" stroke-linecap="round"/>`};
+const mal=n=>`<svg viewBox="0 -4 100 104" aria-hidden="true">${MAL[n]}</svg>`;
+const LIEDBILD=[['ente','#2f86c4'],['biene','#7cc470'],['hans','#f3c98b'],['stern','#2b3a7a'],['kuh','#5fae5a'],['glocke','#8a5bb5'],['esel','#f2a65a'],['fuchs','#2f8f6b'],['vogel','#ffe08a'],['torte','#5cc3c9'],['baeren','#8fd0a0'],['maler','#ffe9a8'],['esel2','#9fd6ff']];
+LIEDER.forEach((l,k)=>[l.bild,l.farbe]=LIEDBILD[k]);
+/* eigene Lieder liegen nur in diesem Browser (S.eigene) und werden nirgends hochgeladen */
+const alle=()=>[...LIEDER,...(S.eigene??[]).map(e=>lied_aus({...e,zeilen:e.zeilen.map(z=>z.map(([i,d,v])=>({i,d,v,t:''})))}))],liedMit=id=>alle().find(l=>String(l.id)===String(id))??LIEDER[0];
+let lied=null,klang=null,vorspiel=0,handzeit;
+const icon=(i,g)=>{const [x,y,w]=B[i];return `<svg width="${g}" height="${g}" viewBox="${x-w/2} ${y-w/2} ${w} ${w}" aria-hidden="true"><image href="${BILD}" x="50" y="466" width="1363" height="1363" preserveAspectRatio="none"/></svg>`;};
+$('weiser').innerHTML=U.map((u,i)=>`<path d="${pfad(u)}" data-i="${i}"/>`).join('');
+let blattNr=0;
+const zeigSongs=()=>{const K=l=>`<button data-k="${l.id}" aria-label="${l.name.replace(/[<>&"]/g,'')}${S.kann?.[l.id]?', kann ich':''}" style="background:${l.farbe}">${mal(l.bild)}${S.kann?.[l.id]?`<i>${mal('krone')}</i>`:''}</button>`,
+  t=[...alle().map(K),`<button id="kplus" aria-label="Eigenes Lied einlesen">${mal('plus')}</button>`],S_=[];for(let i=0;i<t.length;i+=10)S_.push(t.slice(i,i+10).join(''));
+  $('songs').innerHTML=S_.map(x=>`<div class="blatt">${x}</div>`).join('');$('punkte').innerHTML=S_.map(()=>'<i></i>').join('');zeigBlatt(Math.min(blattNr,S_.length-1),false);};
+function zeigBlatt(n,weich=true){const a=$('songs').children;blattNr=Math.max(0,Math.min(a.length-1,n));const x=blattNr*($('songs').clientWidth+14);$('songs').scrollTo({left:x,behavior:weich&&!matchMedia('(prefers-reduced-motion:reduce)').matches?'smooth':'instant'});blattMarke();}
+function blattMarke(){[...$('punkte').children].forEach((p,i)=>p.classList.toggle('da',i===blattNr));$('bvor').disabled=blattNr===0;$('bnach').disabled=blattNr>=$('songs').children.length-1;}
+$('kzu').innerHTML=mal('haus');$('kwahl').innerHTML=mal('kacheln');$('ktempo').innerHTML=mal('schnecke');$('kneu').innerHTML=mal('neu');$('kstern').innerHTML=mal('stern');$('mlern').innerHTML=mal('stueck');$('mspiel').innerHTML=mal('trommel');$('bvor').innerHTML=mal('links');$('bnach').innerHTML=mal('rechts');
+const zeigMik=()=>{for(const b of document.querySelectorAll('.mik')){b.innerHTML=mal(strom?'mikro':'stumm');b.classList.toggle('an',!!strom);b.setAttribute('aria-pressed',!!strom);}};
+const sag=t=>$('ksag').textContent=t;
+/* Zungentrommel-Klang: eine einmal gerechnete Wellenform (Grundton, Oktave, Duodezime, kurzes Tock des Schlägels), je Ton passend schnell abgespielt */
+let welle=null;
+function trommelwelle(c){const sr=c.sampleRate,n=Math.round(sr*2.6),b=c.createBuffer(1,n,sr),x=b.getChannelData(0),T=[[1,1,1.9],[1.0016,.3,2.4],[2.003,.36,3.4],[2.995,.15,6],[4.1,.05,13],[5.43,.04,22]];let r=0;
+  for(let i=0;i<n;i++){const t=i/sr;let y=0;for(const [k,a,d] of T)y+=a*Math.exp(-t*d)*Math.sin(2*Math.PI*293.66*k*t);r+=.35*((Math.random()*2-1)-r);y+=.55*r*Math.exp(-t*170)+.3*Math.sin(2*Math.PI*115*t)*Math.exp(-t*48);x[i]=y*Math.min(1,t/.0015)*Math.min(1,(n-i)/(sr*.25))*.5;}return b;}
+/* f: Frequenz; ohne Angabe klingt der Ton wie die gemessene echte Zunge */
+function ton(i,f=S.w[i]??soll(i),dauer=2.4,v=1){klang??=new (window.AudioContext||window.webkitAudioContext)();klang.resume();welle??=trommelwelle(klang);const q=klang.createBufferSource(),g=klang.createGain(),t=klang.currentTime;
+  q.buffer=welle;q.playbackRate.value=f/293.66;g.gain.setValueAtTime(.9*v,t);g.gain.setValueAtTime(.9*v,t+Math.max(.05,dauer-.2));g.gain.linearRampToValueAtTime(0,t+dauer);q.connect(g).connect(klang.destination);q.start();q.stop(t+dauer+.05);}
+function leucht(i,ms=420,farbe='#fff3b0'){const p=$('blitze').children[i];p.getAnimations().forEach(a=>a.cancel());p.animate([{opacity:.95,fill:farbe},{opacity:0,fill:farbe}],{duration:ms,easing:'ease-out'});}
+/* Üben in Stückchen: jede neue Zeile wird vorgespielt und dreimal nachgespielt, danach alle bisherigen zusammen.
+   Zeilen, die schon einmal vorkamen, müssen nicht extra geübt werden. Schalter auf Spielen (S.modus): gleich das ganze Lied. Die Krone in der Liederliste ist die Belohnung fürs Durchspielen. */
+const spielt=()=>S.modus==='spielen';
+function planen(q){const Zl=q.L.zeilen,n=Zl.length,sig=Zl.map(z=>z.map(a=>a.i+':'+a.d).join()),neu=sig.map((x,i)=>sig.indexOf(x)===i);q.plan=[];
+  if(spielt())q.plan.push({von:0,bis:n-1,mal:1});
+  else for(let l=0;l<n;l++){if(neu[l])q.plan.push({von:l,bis:l,mal:3,demo:true});if(l&&(l===n-1||neu[l+1]))q.plan.push({von:0,bis:l,mal:1});}
+  q.p=0;q.rep=0;q.k=0;q.fehl=0;q.fertig=q.pause=false;}
+const anf=q=>q.L.noten.findIndex(n=>n.l===q.plan[q.p].von),ende=q=>q.L.noten.length-[...q.L.noten].reverse().findIndex(n=>n.l===q.plan[q.p].bis);
+const jetzt=q=>q?.skala?{i:Math.min(10,q.skala.i)}:!q||q.pause||q.fertig?undefined:q.L.noten[q.k];
+function neuesLied(k){const L=liedMit(k),l={L,nr:L.id,langsam:lied?.langsam,ohr:null,offen:[],bilder:[],laut:[],tock:[],tonstark:[],letzte:null,letztT:-9};planen(l);return l;}
+/* neues Stückchen: erst vorspielen, sonst zeigt der Schlägel, wo es losgeht */
+function anfang(){const q=lied;if(!q||q.eich||vorspiel||q.auf)return;if(q.plan[q.p].demo&&!q.rep&&q.gezeigt!==q.p){q.gezeigt=q.p;vorspielen();}else hand(300);}
+/* eine Liedzeile als Tierreihe; Breite wächst mit der Tonlänge, langer Ton = Balken */
+function zeile(el,z,jetzt){const W=el.clientWidth-16-3*z.length,g=z.map(n=>.62+.38*Math.min(3,n.d)),sum=g.reduce((a,b)=>a+b,0),D=Math.floor(Math.max(24,Math.min(60,Math.min(...g)/sum*W)));
+  el.innerHTML=z.map((n,k)=>`<div class="n ${k<jetzt?'fertig':k===jetzt?'jetzt':''}" style="flex-grow:${g[k]}">${n.d>1.4?'<span class="halt"></span>':''}${icon(n.i,D)}</div>`).join('');}
+/* Schlägel (mit Mikrofon) oder Finger (ohne) zeigt nach einer Weile, wo es weitergeht */
+function hand(ms){clearTimeout(handzeit);$('hand').innerHTML='';if(!lied||vorspiel)return;handzeit=setTimeout(()=>{const n=jetzt(lied);if(!n||vorspiel)return;const [x,y]=B[n.i],v=x>731?1:-1,ruhig=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const dreh=(a,b)=>ruhig?'':`<animateTransform attributeName="transform" type="${a}" values="${b}" dur=".9s" repeatCount="indefinite"/>`;
+  $('hand').innerHTML=`<g transform="translate(${x} ${y+30}) scale(${v} 1)">`+(strom?`<g>${dreh('rotate',`0 190 420;16 190 420;0 190 420`)}<path d="M30 60L190 420" stroke="#2a1218" stroke-width="52" stroke-linecap="round"/><path d="M30 60L190 420" stroke="#e9b872" stroke-width="32" stroke-linecap="round"/><circle r="78" fill="#2a1218"/><circle r="67" fill="#ff5a5f"/><circle cx="-20" cy="-24" r="17" fill="#fff" opacity=".7"/></g>`
+    :`<g>${dreh('translate',`0 40;0 0;0 40`)}<path d="M-34 40q0-38 34-38t34 38v120q20-14 42 2 22-12 40 6 34-2 34 40v70q0 86-86 86H46q-44 0-70-44l-64-96q-10-34 22-38 20 2 32 24z" fill="#ffd9b3" stroke="#2a1218" stroke-width="14" stroke-linejoin="round"/></g>`)+'</g>';},ms);}
+function zeigLied(neu){$('kind').classList.toggle('auf',!!lied.auf);if(lied.auf){zeigAuf();return;}const q=lied,L=q.L,n=jetzt(q),p=q.plan[q.p],Zn=L.zeilen.length,ganz=spielt(),ort=ganz||q.fertig?q.k/L.noten.length:p.bis/Zn;
+  $('kfigur').innerHTML=mal(q.L.bild);$('kfigur').style.left=`calc((100% - 50px)*${(q.fertig?1:ort).toFixed(3)})`;
+  $('ksteine').innerHTML=ganz?'':L.zeilen.map((_,l)=>`<button data-l="${l}" aria-label="Stück ${l+1}" class="${l<p.bis||q.fertig||l===p.bis&&!p.demo?'geht':''}" style="width:calc((100% - 50px)/${Zn});left:calc((100% - 50px)*${(l-.5)/Zn} + 25px)"></button>`).join('');
+  $('ksterne').innerHTML=ganz?'':Array.from({length:p.mal},(_,k)=>mal('stern').replace('<svg',`<svg class="${k<q.rep?'da':''} ${neu&&k===q.rep-1?'neu':''}"`)).join('');
+  [...$('weiser').children].forEach((w,i)=>w.setAttribute('class',n&&!vorspiel&&i===n.i?'jetzt':''));
+  if(n){zeile($('kzeile'),L.zeilen[n.l],n.k);$('regen').innerHTML='';$('kneu').classList.remove('ruf');$('kwahl').classList.remove('ruf');if(!vorspiel)sag('Jetzt: '+Z[n.i][4]);}else zeile($('kzeile'),L.zeilen[p.bis],99);
+  $('kmodus').classList.toggle('spiel',ganz);$('mlern').setAttribute('aria-checked',!ganz);$('mspiel').setAttribute('aria-checked',ganz);if(!q.fertig)$('mspiel').classList.remove('ruf');
+  $('kvor').innerHTML=mal(vorspiel?'stopp':'play');$('kvor').setAttribute('aria-label',vorspiel?'Stopp':'Vorspielen');$('kvor').classList.toggle('an',!!vorspiel);hand(4000);}
+function weiter(){const q=lied,n=jetzt(q);if(!n)return;leucht(n.i);q.k++;q.fehl=0;if(q.k<ende(q)){zeigLied();return;}
+  q.rep++;const p=q.plan[q.p];if(q.p===q.plan.length-1&&q.rep>=p.mal){q.fertig=true;(S.kann??={})[q.nr]=true;sichern();zeigLied(true);geschafft();return;}
+  q.pause=true;zeigLied(true);setTimeout(()=>{if(lied!==q||!q.pause)return;q.pause=false;if(q.rep>=p.mal){q.p++;q.rep=0;}q.k=anf(q);q.offen=[];zeigLied();anfang();},p.bis>p.von?1100:750);}
+/* Dynamik: x = Stärke im Vergleich zum Eichschlag; der Keil füllt sich von der Maus (leise) zum Elefanten (laut), dazu eine Welle auf der Trommel */
+function kraft(i,x,leise){const w=lied?.auf?Math.max(.02,Math.min(1,keilort(x))):null,v=Math.max(.06,Math.min(1,.62+.36*Math.log2(Math.max(.05,x))/1.6)),[a,b]=B[i];
+  $('kpegel').getAnimations().forEach(q=>q.cancel());const u=w??v,o=leise?.4:1;$('kpegel').animate([{transform:'scaleX(0)',opacity:o},{transform:`scaleX(${u})`,opacity:o,offset:.12,easing:'ease-out'},{transform:`scaleX(${u})`,opacity:o,offset:.55},{transform:'scaleX(0)',opacity:o}],{duration:1500});if(leise)return;
+  const wer=$(v<.42?'maus':v>.78?'elefant':'keil');if(wer.id!=='keil'){wer.classList.remove('hops');void wer.offsetWidth;wer.classList.add('hops');}
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  for(let k=0;k<(v>.78?3:v>.42?2:1);k++){const c=document.createElementNS('http://www.w3.org/2000/svg','circle');for(const [n,w] of Object.entries({cx:a,cy:b,r:70,fill:'none',stroke:v>.78?'#ff7a4d':v>.42?'#ffc93c':'#9be29b','stroke-width':10+34*v}))c.setAttribute(n,w);$('wellen').append(c);
+    c.animate([{r:'60px',opacity:.95},{r:`${130+330*v}px`,opacity:0}],{duration:620+k*60,delay:k*120,fill:'both',easing:'ease-out'}).onfinish=()=>c.remove();}}
+/* Eichung ohne Worte: Psst (Ruhe messen), dreimal trommeln, Kuss, Liedbild, los */
+let eichung=null;
+const drei=n=>[0,1,2].map(k=>mal('stern').replace('<svg',`<svg class="${k<n?'da':''}"`)).join('');
+function eichPhase(p){const q=lied;if(!q)return;q.eich={phase:p,voll:0,t0:null,l:[],k:[],ruheL:0,ruheK:0,...(q.eich&&p!=='psst'?{ruheL:q.eich.ruheL,ruheK:q.eich.ruheK,l:q.eich.l,k:q.eich.k}:{})};$('eich').hidden=false;$('eich').dataset.phase=p;$('hand').innerHTML='';clearTimeout(handzeit);
+  if(p==='psst'){sag('Kurz still sein');$('edrei').innerHTML='';$('ebild').innerHTML=`<svg viewBox="-14 -14 128 128"><circle cx="50" cy="50" r="56" fill="none" stroke="#4c0f1d" stroke-width="9"/><circle id="ering" cx="50" cy="50" r="56" fill="none" stroke="#9be29b" stroke-width="9" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" transform="rotate(-90 50 50)"/><g class="wiege">${MAL.psst}</g></svg>`;}
+  if(p==='schlag'){sag('Dreimal trommeln');$('edrei').innerHTML=drei(0);$('ebild').innerHTML=`<svg class="plopp" viewBox="30 446 1403 1403"><g id="etrommel"><image href="${BILD}" x="50" y="466" width="1363" height="1363" clip-path="url(#rund)"/></g><g transform="translate(735 1150)"><g><animateTransform attributeName="transform" type="rotate" values="0 420 560;17 420 560;17 420 560;0 420 560" keyTimes="0;.45;.6;1" dur="1s" repeatCount="indefinite"/><path d="M40 70L420 560" stroke="#2a1218" stroke-width="84" stroke-linecap="round"/><path d="M40 70L420 560" stroke="#e9b872" stroke-width="52" stroke-linecap="round"/><circle r="128" fill="#2a1218"/><circle r="110" fill="#ff5a5f"/><circle cx="-34" cy="-40" r="28" fill="#fff" opacity=".7"/></g></g></svg>`;}
+  if(p==='danke'){sag('Danke');$('ebild').innerHTML=`<svg class="plopp" viewBox="0 0 100 100">${MAL.kuss}</svg>`;setTimeout(()=>{if(lied!==q||q.eich?.phase!=='danke')return;if(q.nurDanke){q.nurDanke=false;q.eich=null;$('eich').hidden=true;$('edrei').innerHTML='';zeigAuf();}else eichPhase('los');},1500);}
+  if(p==='los'){sag('Los geht es');$('edrei').innerHTML='';$('ebild').innerHTML=mal(q.L.bild).replace('<svg','<svg class="plopp"');setTimeout(()=>{if(lied===q&&q.eich?.phase==='los')eichEnde();},900);}}
+function eichEnde(){const q=lied;if(!q)return;q.eich=null;$('eich').hidden=true;q.offen=[];q.bilder=[];if(q.auf){q.muster=null;aufStart();return;}if(eichung){q.laut=[eichung.laut];q.tock=[eichung.tock];}zeigLied();anfang();}
+function eichSchlag(l,k){const c=lied.eich;c.l.push(l);c.k.push(k);$('edrei').innerHTML=drei(c.l.length);const x=Math.min(1.12,1.04+l*.4);$('etrommel').style.transformOrigin='731px 1147px';$('etrommel').animate([{transform:`scale(${x})`},{transform:'scale(1)'}],{duration:260,easing:'ease-out'});
+  if(c.l.length<3)return;const m=a=>a.slice().sort((x,y)=>x-y)[1],ohneOhr=!m(c.l);eichung={ruheL:c.ruheL,ruheK:c.ruheK,laut:ohneOhr?.08:m(c.l),tock:ohneOhr?0:m(c.k)};c.phase='warte';setTimeout(()=>{if(lied?.eich===c)eichPhase('danke');},450);}
+function eichTakt(t,E){const c=lied.eich;c.t0??=t;
+  /* der Ring füllt sich nur, solange es ruhig ist; nach acht Sekunden geht es trotzdem weiter */
+  if(c.phase==='psst'){const dt=t-(c.vor??t);c.vor=t;if(t-c.t0<.5)return;const ruhig=E.l<Math.max(.012,(c.leise??=E.l)*2.5)&&!E.length;c.leise=Math.min(c.leise,Math.max(E.l,.0005));if(ruhig){c.voll+=dt;c.ruheL=Math.max(c.ruheL,E.l);c.ruheK=Math.max(c.ruheK,E.k);}else c.voll=Math.max(0,c.voll-dt*1.5);
+    $('ering').style.strokeDashoffset=100-Math.min(1,c.voll/1.5)*100;if(c.voll>=1.5||t-c.t0>8){if(c.voll<1.5){c.ruheL=Math.max(c.ruheL,c.leise);}if(lied.nachPsst){eichung={ruheL:c.ruheL,ruheK:c.ruheK,laut:.08,tock:0};skalaStart();}else eichPhase('schlag');}return;}
+  if(c.phase==='schlag')for(const [z,l,k] of E)if(c.l.length<3&&(l>Math.max(.004,2.5*c.ruheL)||k>Math.max(.0015,3*c.ruheK))&&z-(c.z??-9)>.22){c.z=z;eichSchlag(Math.max(l,.004),k);}}
+/* wer auf das Bild tippt statt auf die Trommel, kommt mit drei Tippern auch weiter */
+$('eich').onpointerdown=e=>{e.preventDefault();const c=lied?.eich;if(c?.phase==='schlag'&&c.l.length<3)eichSchlag(0,0);};
+$('maus').innerHTML=mal('maus');$('elefant').innerHTML=mal('elefant');
+function geschafft(){const q=lied,fertig=()=>lied===q&&q.fertig;sag('Geschafft!');$('kneu').classList.add('ruf');$('kwahl').classList.add('ruf');if(!spielt())$('mspiel').classList.add('ruf');
+  $('regen').innerHTML=Array.from({length:26},(_,k)=>`<i style="left:${(k*37)%96}%;background:${['#ffc93c','#ff8fa3','#7fd0ff','#9be29b','#fffaf0'][k%5]};animation-delay:${(k*.11).toFixed(2)}s"></i>`).join('');
+  [3,5,7,10].forEach((i,k)=>setTimeout(()=>{if(fertig()){ton(i,undefined,1.6);leucht(i,700);}},700+k*190));}
+/* i = geschlagene Zunge; naheDran: die gesuchte klang fast genauso stark mit */
+function getroffen(i,naheDran){const q=lied,n=jetzt(q);if(!n||vorspiel)return;if(i===n.i||naheDran)return weiter();
+  leucht(i,500,'#8fd3ff');q.fehl++;sag(`Das war: ${Z[i][4]}. Jetzt: ${Z[n.i][4]}`);if(q.fehl>1)hand(0);}
+function stoppVor(){clearTimeout(vorspiel);vorspiel=0;}
+/* spielt das aktuelle Stückchen vor (beim Spielen das ganze Lied) */
+function vorspielen(){const q=lied;if(vorspiel){stoppVor();q.k=anf(q);zeigLied();hand(400);return;}if(q.fertig)planen(q);q.pause=false;q.k=anf(q);const e=ende(q),tempo=(spielt()?1:1.3)*(q.langsam?1.6:1);
+  const schritt=()=>{if(lied!==q)return;if(q.k>=e){vorspiel=0;q.k=anf(q);q.offen=[];q.letztT=performance.now()/1000;zeigLied();hand(400);return;}
+    const n=q.L.noten[q.k];ton(n.i,undefined,2.4,n.v??1);zeigLied();leucht(n.i,Math.max(350,n.d*60000/q.L.bpm*.8*tempo));vorspiel=setTimeout(()=>{q.k++;schritt();},n.d*60000/q.L.bpm*tempo);};
+  vorspiel=1;zeigLied();vorspiel=setTimeout(schritt,350);}
+function waehle(k){stoppVor();if(location.hash!=='#lieder')location.hash='lieder';lied=neuesLied(k);klang??=new (window.AudioContext||window.webkitAudioContext)();klang.resume();S.lied=k;sichern();$('liste').close();$('eich').hidden=true;zeigLied();zeigMik();if(strom&&!eichung)eichPhase('psst');else{if(eichung){lied.laut=[eichung.laut];lied.tock=[eichung.tock];}if(strom||gesperrt)anfang();}
+  if(!strom&&!gesperrt)mikro().then(()=>{zeigMik();if(lied&&strom)eichPhase('psst');else if(lied)anfang();});}
+function kindAuf(){if(reihe)reiheAus();vergl=null;wahl=null;start();trommel();$('kind').hidden=false;$('kbild').append($('trommel'));$('trommel').classList.add('lied');}
+/* ---------- Aufnehmen: frei trommeln, mit Rhythmus und Lautstärke mitschreiben, anhören, mit Bild speichern ----------
+   Es werden nur Zungen, Zeitpunkte und Stärke notiert, kein Ton und keine Stimme. */
+function aufnahmeAuf(){if(!$('kind').hidden)return;kindAuf();lied={L:{id:'auf',bild:'rec',zeilen:[[]],noten:[],bpm:120},nr:'auf',auf:{an:false,band:[],alt:[],spiel:-1},ohr:null,offen:[],bilder:[],laut:[],tock:[],tonstark:[],letzte:null,letztT:-9};zeigMik();zeigLied();}
+async function aufBereit(){const q=lied;if(q?.skala)skalaAus();klang??=new (window.AudioContext||window.webkitAudioContext)();klang.resume();if(!strom&&!gesperrt){await mikro();zeigMik();}if(lied!==q||!q)return;if(strom&&!eichung)eichPhase('psst');else aufStart();}
+function aufStart(){const a=lied?.auf;if(!a)return;stoppVor();a.spiel=-1;if(a.band.length)a.alt=a.band;a.band=[];a.an=true;a.t0=performance.now();lied.letzte=null;lied.offen=[];lied.letztT=performance.now()/1000;lied.still=null;sag('Aufnahme läuft');zeigAuf();}
+function aufHalt(){const a=lied?.auf;if(!a)return false;if(lied.skala)skalaAus();stoppVor();a.spiel=-1;const lief=a.an;a.an=false;if(!a.band.length&&a.alt.length&&lief)[a.band,a.alt]=[a.alt,[]];zeigAuf();return lief;}
+function aufNote(i,t,x){const a=lied.auf;if(!a?.an)return;leucht(i);a.band.push({i,t,v:Math.max(.25,Math.min(1.25,Math.max(.05,x)**.6))});if(a.band.length>=300||performance.now()-a.t0>3e5)aufHalt();else zeigAuf();}
+function zeigAuf(){const q=lied,a=q.auf,sk=q.skala;$('askala').innerHTML=mal('treppe');$('askala').classList.toggle('an',!!S.skala);$('askala').classList.toggle('laeuft',!!sk);$('kempf').value=Math.round(100*keilort(hoerAb()));
+  const W=$('kzeile').clientWidth-16,n=Math.max(4,Math.floor(W/54)),e=a.spiel>=0?Math.min(a.band.length,Math.max(n,a.spiel+Math.ceil(n/2))):a.band.length;
+  $('kzeile').innerHTML=a.band.slice(Math.max(0,e-n),e).map((x,k)=>icon(x.i,Math.round(26+22*Math.min(1,x.v))).replace('<svg',`<svg class="${Math.max(0,e-n)+k===a.spiel?'spielt':''}" style="border-radius:50%;background:#1b181b;flex:none"`)).join('');
+  if(sk)$('kzeile').innerHTML=Z.map((_,i)=>icon(i,Math.floor((W-50)/11)).replace('<svg',`<svg style="border-radius:50%;background:#1b181b;flex:none;opacity:${i<sk.i?1:i===sk.i?1:.3}${i===sk.i?';box-shadow:0 0 0 4px var(--gelb)':''}"`)).join('');
+  [...$('weiser').children].forEach((w,i)=>w.setAttribute('class',sk?.i===i?'jetzt':''));$('regen').innerHTML='';$('hand').innerHTML='';$('arot').classList.toggle('laeuft',a.an);
+  const da=a.band.length>0&&!a.an&&!sk;$('arec').innerHTML=a.an?mal('stopp'):mal('rec');$('arec').setAttribute('aria-label',a.an?'Aufnahme beenden':'Aufnahme starten');$('arec').classList.toggle('ruf',!a.an&&!da);
+  $('aplay').innerHTML=mal(vorspiel?'stopp':'play');$('aplay').disabled=!da;$('asave').innerHTML=mal('haken');$('asave').disabled=!da;$('aweg').innerHTML=mal(!da&&a.alt.length?'zurueck':'eimer');$('aweg').setAttribute('aria-label',!da&&a.alt.length?'Zurückholen':'Verwerfen');$('aweg').disabled=a.an||!da&&!a.alt.length;}
+function aufSpiel(){const q=lied,a=q.auf;if(vorspiel){aufHalt();return;}if(!a.band.length)return;const B0=a.band,t0=B0[0].t,los=performance.now()+300;vorspiel=1;
+  const s=k=>{if(lied!==q)return;if(k>=B0.length){vorspiel=setTimeout(()=>{vorspiel=0;a.spiel=-1;zeigAuf();},900);return;}vorspiel=setTimeout(()=>{const n=B0[k];a.spiel=k;ton(n.i,undefined,2.4,n.v);leucht(n.i,500);zeigAuf();s(k+1);},Math.max(0,los+(n0(k)-t0)*1000-performance.now()));},n0=k=>B0[k].t;s(0);zeigAuf();}
+function aufSpeichern(k){const a=lied.auf,N=a.band,dt=N.slice(1).map((n,i)=>n.t-N[i].t),m=dt.slice().sort((x,y)=>x-y)[dt.length>>1]||.5,bpm=Math.max(40,Math.min(240,Math.round(60/m)));
+  const A=N.map((n,i)=>({i:n.i,ok:true,v:+n.v.toFixed(2),d:Math.max(.2,Math.min(6,+((dt[i]??m*2)*bpm/60).toFixed(2)))})),d=new Date(),zwei=x=>String(x).padStart(2,'0');
+  entwurf={bild:k,midi:null,zeilen:teile(A),bpm,roh:null};entwurf.roh={a:entwurf.zeilen,bpm};$('ename').value=`Aufnahme ${d.getDate()}.${d.getMonth()+1}., ${zwei(d.getHours())}:${zwei(d.getMinutes())}`;const da=sichere();
+  a.band=[];a.alt=[];$('bildwahl').close();zeigAuf();$('liste').showModal();zeigSongs();zeigBlatt(99,false);const T=[...$('songs').querySelectorAll('[data-k]')].at(-1);T?.classList.add('ruf');if(!da)sag('Nur bis zum Schließen gespeichert');}
+$('arec').onclick=()=>{if(lied.auf.an){aufHalt();if(lied.auf.band.length)aufSpiel();}else aufBereit();};
+$('aplay').onclick=aufSpiel;$('askala').onclick=skalaAn;
+$('kempf').oninput=e=>{S.empf=+Math.max(.04,Math.min(1.2,2**(5.64*e.target.value/100-4.64))).toFixed(3);sichern();};
+$('asave').onclick=()=>{aufHalt();$('bwahl').innerHTML=EBILD.map(([b,f],k)=>`<button data-b="${k}" aria-label="${b}" style="background:${f}">${mal(b)}</button>`).join('');$('bildwahl').showModal();};
+$('bwahl').onclick=e=>{const b=e.target.closest('button')?.dataset.b;if(b!=null)aufSpeichern(+b);};
+$('bildwahl').onclick=e=>{if(e.target===$('bildwahl'))$('bildwahl').close();};
+$('aweg').onclick=()=>{const a=lied.auf;aufHalt();[a.band,a.alt]=[a.band.length?[]:a.alt,a.band];zeigAuf();};
+function liederAuf(){if(!$('kind').hidden)return;kindAuf();
+  lied=neuesLied(S.lied??0);zeigMik();zeigLied();clearTimeout(handzeit);$('liste').showModal();zeigSongs();}
+function liederZu(){stoppVor();lied=null;eichung=null;$('eich').hidden=true;hand(0);$('liste').close();$('eltern').close();$('eigen').close();$('bildwahl').close();$('kind').hidden=true;$('kind').classList.remove('auf');$('bild').append($('trommel'));$('trommel').classList.remove('lied');start();trommel();if(!strom)balken(null);}
+/* ---------- Freies Trommeln erkennen ----------
+   Jede Zunge hat ein Klangmuster aus 18 Pegeln: 11 Grundtöne und die Oberoktaven der sieben höheren Zungen. Nach einem Schlag wird gemessen,
+   wo der Klang vom normalen Ausklingen abweicht, und das Muster gesucht, das am besten dazu passt. So wird eine schwache hohe Zunge auch dann erkannt,
+   wenn die gleiche Zunge eine Oktave tiefer mitschwingt. Ohne Tonleiter gilt ein Vorgabemuster, mit Tonleiter das gemessene. */
+const keilort=x=>(Math.log2(Math.max(.01,x))+4.64)/5.64,hoerAb=()=>S.empf??.2,STAERKEN=Array.from({length:24},(_,k)=>.03*1.215**k);
+const vorgabe=(L,K)=>({T:Z.map((z,i)=>{const g=.4**(i/10)*.8*L,a=Array(18).fill(.05*g);a[i]=g;Z.forEach((y,j)=>{if(y[2]===z[2]+12)a[j]=.4*g;if(y[2]===z[2]-12)a[j]=.3*g;});if(i>3)a[i+7]=.4*g;return a;}),k:Z.map(()=>K),lam:[...Z.map((_,i)=>1.2+.15*i),...Array(7).fill(2.5)],km:K,form:.4,ant:.06});
+function muster(){const L=eichung?.laut??.08,K=eichung?.tock||.4*L,m=S.skala;if(!m)return vorgabe(L,K);
+  const c=Math.max(.2,Math.min(5,eichung?.tock?eichung.tock/m.km:L/m.lm));return {T:m.T.map(a=>a.map(x=>x*c)),k:m.k.map(x=>x*c),lam:m.lam,km:m.km*c,form:.25,ant:.03};}
+const abweichung=(p,na,lam)=>p[1].map((v,j)=>Math.max(...na.map(b=>Math.abs(b[1][j]-v*Math.exp(-lam[j]*(b[0]-p[0]))))));
+function passt(s,vor,k,M){let best=[1e9,0,0];M.T.forEach((T,i)=>{const w=Math.max(.05,k/M.k[i]);for(const A of STAERKEN){let q=k?Math.log(A/w)**2:0;const h=(M.ant*A*Math.max(...T))**2;
+  for(let j=0;j<s.length;j++){const p=A*T[j],g=64e-8+(.12*vor[j])**2+(M.form*p)**2+(.7*Math.min(vor[j],p))**2+h;q+=6*Math.log1p((s[j]-p)**2/g/6)+.3*Math.log(g);}
+  if(q<best[0])best=[q,i,A];}});return best;}
+/* Bild kurz vor dem Schlag und die Bilder danach, bis zum nächsten Schlag */
+const umSchlag=(B0,z,bis)=>{const p=B0.filter(b=>b[0]<=z).at(-1)??B0[0],na=B0.filter(b=>b[0]>z+.06&&b[0]<=Math.max(z+.15,Math.min(z+.36,bis)));return [p,na.length?na:B0.slice(-1)];};
+function aufTakt(t,E,e,sr){const q=lied;q.bilder.push([t,e]);while(t-q.bilder[0][0]>1.7)q.bilder.shift();if(q.skala){skalaTakt(t,E,e,sr);return;}
+  const M=q.muster??=muster(),S0=hoerAb(),fein=Math.max(.35,Math.min(1,S0/.2)),minL=Math.max(.003*fein,1.8*(eichung?.ruheL??.003)),minT=Math.max(.0008*fein,2*(eichung?.ruheK??.0008)),kmin=eichung?.tock?Math.min(.13,.5*S0)*M.km:0;
+  /* ein Schlag hat einen Tock, Reden kaum */
+  for(const [z,l,k] of E)if((l>=minL||k>=minT)&&k>=kmin&&z-Math.max(q.letztT,q.offen.at(-1)?.[0]??-9)>.12)q.offen.push([z,l,k]);
+  while(q.offen.length&&(t>=q.offen[0][0]+.36||q.offen.length>1)){const [z,l,k]=q.offen.shift(),[p,na]=umSchlag(q.bilder,z,q.offen[0]?.[0]??1e9);q.letztT=z;
+    const [,i,A]=passt(abweichung(p,na,M.lam),p[1],k,M);if(A<S0){kraft(i,A,true);continue;}q.letzte=i;q.still=null;kraft(i,A);aufNote(i,z,A);if(!q.auf.an)return;}
+  /* Regler ganz links: auch ohne Tock zählen, wenn eine Zunge neu dazukommt und eine Weile stehen bleibt */
+  if(S0>.1||q.offen.length||t-q.letztT<.5){q.still=null;return;}
+  const c=q.still,na=q.bilder.filter(b=>b[0]>t-.13),p=c?.p??q.bilder.filter(b=>b[0]<=t-.36).at(-1);if(!p||p[0]<q.letztT+.1)return;
+  const [,i,A]=passt(abweichung(p,na,M.lam),p[1],0,M);if(A<.3||e[i]<1.35*p[1][i]||c&&c.i!==i){q.still=null;return;}
+  if(!c)q.still={i,p,t};else if(t-c.t>.24){q.still=null;q.letztT=t-.2;q.letzte=i;kraft(i,A);aufNote(i,c.t-.2,A);}}
+/* Tonleiter von tief nach hoch: jede Zunge einmal anschlagen, ihr Muster, ihr Tock und ihr Ausklingen werden gemerkt */
+async function skalaAn(){const q=lied;if(q.skala){skalaAus();return;}aufHalt();klang??=new (window.AudioContext||window.webkitAudioContext)();klang.resume();if(!strom&&!gesperrt){await mikro();zeigMik();}if(lied!==q)return;
+  if(!strom){sag('Dafür wird das Mikrofon gebraucht');for(const b of [$('askala'),$('amik')]){b.classList.remove('nein');void b.offsetWidth;b.classList.add('nein');}return;}
+  if(eichung)skalaStart();else{q.nachPsst=true;eichPhase('psst');}}
+function skalaStart(){const q=lied,neu=q.nachPsst;q.nachPsst=false;q.eich=null;$('eich').hidden=true;q.offen=[];q.bilder=[];q.skala={i:0,neu,T:[],l:[],k:[],lam:vorgabe(1,1).lam,ab:performance.now()/1000+.35,z:null,alt:null};sag('Tonleiter: schlag das leuchtende Tier an');zeigAuf();hand(1500);}
+function skalaAus(){const q=lied;if(!q?.skala)return;if(q.skala.neu)eichung=null;q.skala=null;q.muster=null;q.offen=[];hand(0);clearTimeout(handzeit);$('hand').innerHTML='';zeigAuf();}
+function skalaWeiter(ab){const c=lied.skala;c.i++;c.z=null;c.ab=ab;zeigAuf();if(c.i<11)hand(3500);else{clearTimeout(handzeit);$('hand').innerHTML='';}}
+function skalaTakt(t,E,e,sr){const q=lied,c=q.skala,i=c.i,B0=q.bilder;
+  /* Ausklingen der vorigen Zunge */
+  const klingt=()=>{const a=c.alt;c.alt=null;const bis=Math.min(t,c.z?c.z[0]:1e9,a.z+1.1);for(const j of a.i>3?[a.i,a.i+7]:[a.i]){const P=B0.filter(b=>b[0]>a.z+.42&&b[0]<bis).map(b=>[b[0],Math.log(Math.max(1e-7,b[1][j]))]);if(P.length<4)continue;const x=P.reduce((s,p)=>s+p[0],0)/P.length,y=P.reduce((s,p)=>s+p[1],0)/P.length;c.lam[j]=Math.max(.3,Math.min(7,-P.reduce((s,p)=>s+(p[0]-x)*(p[1]-y),0)/P.reduce((s,p)=>s+(p[0]-x)**2,0)));}};
+  if(!c.z&&i<11){for(const [z,l,k] of E)if(z>c.ab&&(l>1.5*eichung.ruheL||k>1.6*eichung.ruheK)){c.z=[z,l,k];break;}
+    /* kein Tock gehört, aber die gesuchte Zunge klingt plötzlich */
+    if(!c.z&&t>c.ab+.6){const v=B0.filter(b=>b[0]<t-.3&&b[0]>t-1.3).map(b=>b[1][i]);if(v.length>5&&e[i]>2.5*Math.max(...v))c.z=[t-.2,0,0];}}
+  if(c.alt&&(c.z||t>c.alt.z+1.1))klingt();
+  if(c.z&&t>=c.z[0]+.36){const [z,l,k]=c.z,[p,na]=umSchlag(B0,z,1e9),s=abweichung(p,na,c.lam);
+    if(i===0&&S.ton==null){const hz=440*2**(((S.pc??0)+Z[0][2]+60-69)/12);let best=null;for(const o of [48,60,72]){const x=Math.max(...Kern.kurve(hz*2**((o-60)/12),55,13,sr));if(!best||x>best[1]+6)best=[o,x];}if(best[0]!==q.okt){q.okt=S.okt=best[0];sichern();q.bilder=[];c.z=null;c.ab=t+.2;return;}}
+    if(!(s[i]>.2*Math.max(...s)||s[i]>3*p[1][i])){c.z=null;c.ab=z+.2;return;}
+    c.T[i]=s.map((x,j)=>j===i||j===i+7?x:Math.max(0,x-.15*p[1][j]));c.l[i]=l;c.k[i]=k;c.alt={i,z};leucht(i,600);kraft(i,1);skalaWeiter(z+.3);}
+  if(c.i>10&&!c.alt)skalaFertig();}
+function skalaFertig(){const q=lied,c=q.skala,m=a=>{const b=a.filter(x=>x>0).sort((x,y)=>x-y);return b[b.length>>1];},da=c.T.map((T,i)=>T?i:-1).filter(i=>i>=0);
+  if(da.length<6){skalaAus();return;}
+  const lm=m(c.l)??eichung.laut,km=m(c.k)??.4*lm,V=vorgabe(lm,km),g=m(da.map(i=>c.T[i][i]/V.T[i][i])),r=x=>+x.toPrecision(3);
+  S.skala={T:Z.map((_,i)=>(c.T[i]??V.T[i].map(x=>x*g)).map(r)),k:Z.map((_,i)=>r(Math.max(.3*km,c.k[i]||km))),lam:c.lam.map(r),lm:r(lm),km:r(km)};sichern();
+  eichung={...eichung,laut:lm,tock:km};q.skala=null;q.muster=null;q.offen=[];zeigAuf();q.nurDanke=true;eichPhase('danke');$('edrei').innerHTML=drei(3);}
+/* Mithören: ein Schlag (plötzlich lauter) -> welche Zunge ist am stärksten dazugekommen? */
+function liedTakt(t,sr,buf){const q=lied;q.ohr??=Kern.tockohr(sr,q.auf?()=>q.skala?.4:Math.max(.35,Math.min(1,hoerAb()/.2)):undefined);const E=q.ohr(buf,t),n=q.auf?(q.auf.an||q.skala?{i:-1}:undefined):jetzt(q);if(q.auf&&S.ton==null)q.okt??=S.okt??60;if(q.eich){eichTakt(t,E);return;}if(vorspiel||!n){q.offen=[];return;}
+  const f=i=>S.ton==null?S.ref*2**(((q.okt??60)+(S.pc??0)+Z[i][2]-69)/12):echt(i),e=Z.map((_,i)=>10**(Math.max(...Kern.kurve(f(i),55,13,sr))/20));
+  if(q.auf){for(let i=4;i<11;i++)e.push(10**(Math.max(...Kern.kurve(2*f(i),40,9,sr))/20));aufTakt(t,E,e,sr);return;}
+  q.bilder.push([t,e]);while(t-q.bilder[0][0]>1)q.bilder.shift();
+  const mitte=(a,v)=>{const b=a.slice(-7).sort((x,y)=>x-y);return b.length?b[b.length>>1]:v;},minL=Math.max(.003,1.8*(eichung?.ruheL??.003),mitte(q.laut,0)*.1),minT=Math.max(.0008,2*(eichung?.ruheK??.0008),mitte(q.tock,0)*.07);
+  for(const [z,l,k] of E)if((l>=minL||k>=minT)&&z-q.letztT>.12)q.offen.push([z,l,k]);
+  /* kein Schlag gehört, aber eine andere Zunge ist deutlich dazugekommen */
+  if(!q.offen.length&&t-q.letztT>.5&&q.tonstark.length){const v=q.bilder.find(b=>t-b[0]<=.3)?.[1];if(v){const d=e.map((x,i)=>x-v[i]),m=Math.max(...d),z=d[n.i];if(m>.3*mitte(q.tonstark,1)&&m>.3*Math.max(...v)||z>.1*mitte(q.tonstark,1)&&z>.6*v[n.i]&&z>.6*m)q.offen.push([t-.2,0,0]);}}
+  /* dieselbe Zunge noch einmal, ganz weich: ihr Ton schwillt wieder an, statt weiter zu verklingen */
+  if(!q.offen.length&&q.letzte===n.i&&t-q.letztT>.42&&q.tonstark.length){const v=Math.min(...q.bilder.filter(b=>b[0]>q.letztT+.25&&b[0]<t-.05).map(b=>b[1][n.i]));if(isFinite(v)&&e[n.i]>1.25*v&&e[n.i]>.12*mitte(q.tonstark,1))q.offen.push([t-.2,0,0]);}
+  while(q.offen.length&&(t>=q.offen[0][0]+.2||q.offen.length>1)){const [z,l,k]=q.offen.shift(),vor=(q.bilder.filter(b=>b[0]<=z).at(-1)??q.bilder[0])[1],nach=q.bilder.filter(b=>b[0]>z+.06).map(b=>b[1]);if(!nach.length)continue;
+    const auf=vor.map((v,i)=>Math.max(...nach.map(b=>b[i]))-v),ziel=jetzt(q)?.i;if(ziel==null)break;q.letztT=z;
+    const merke=i=>{if(l)q.laut.push(l);if(k)q.tock.push(k);if(auf[i]>0)q.tonstark.push(auf[i]);q.letzte=i;q.kraft=l?l/(eichung?.laut??mitte(q.laut,l)):auf[i]/mitte(q.tonstark,1);};
+    /* noch nie gemessen: die Oktave ergibt sich aus dem ersten passenden Schlag */
+    if(S.ton==null&&q.okt==null){const hz=440*2**(((S.pc??0)+Z[ziel][2]+60-69)/12);let best=null;for(const o of [48,60,72]){const p=Math.max(...Kern.kurve(hz*2**((o-60)/12),55,13,sr));if(!best||p>best[1]+6)best=[o,p];}if(best[1]>-62){q.okt=S.okt=best[0];sichern();q.bilder=[];merke(ziel);kraft(ziel,q.kraft);weiter();}continue;}
+    let b=auf.indexOf(Math.max(...auf));const u=Z.findIndex(a=>a[2]===Z[b][2]-12);if(u>=0&&auf[u]>.45*auf[b])b=u;
+    /* die gesuchte Zunge ist aus der Stille gekommen, auch wenn andere lauter nachklingen */
+    const da=auf[ziel]>.45*auf[b]&&auf[ziel]>.4*vor[ziel]&&auf[ziel]>Math.max(.0004,.04*mitte(q.tonstark,.01));
+    /* nichts Neues dazugekommen: dieselbe Zunge noch einmal */
+    if(da)b=ziel;else if(auf[b]<.25*Math.max(...vor)&&q.letzte!=null)b=q.letzte;else if(auf[b]<Math.max(.0004,.04*mitte(q.tonstark,.01)))continue;
+    const nah=auf[ziel]>.45*auf[b];if(b!==ziel&&!nah&&auf[b]<.3*mitte(q.tonstark,0))continue;merke(nah?ziel:b);kraft(nah?ziel:b,q.kraft);getroffen(b,nah);}}
+/* Seiten: Startseite (kein #), Lieder, Stimmen */
+function seite(h){const kind=h==='lieder'||h==='aufnehmen';if(!$('kind').hidden&&(!kind||!!lied?.auf!==(h==='aufnehmen')))liederZu();$('start').hidden=kind||h==='stimmen';
+  if(h==='lieder')liederAuf();else if(h==='aufnehmen')aufnahmeAuf();else if(h!=='stimmen'){if(reihe)reiheAus();if(strom)stopp();}
+  document.querySelector('main').inert=h!=='stimmen';}
+const gehe=h=>{if(location.hash!=='#'+h)location.hash=h;seite(h);};
+$('spielen').onclick=()=>gehe('lieder');$('aufnehmen').onclick=()=>{gehe('aufnehmen');aufBereit();};$('stimmen').onclick=()=>gehe('stimmen');$('heim').onclick=$('kzu').onclick=()=>gehe('start');
+$('aufbild').innerHTML=`<image href="${BILD}" x="50" y="466" width="1363" height="1363" clip-path="url(#rund)"/><circle cx="731" cy="1130" r="235" fill="#fffaf0" stroke="#2a1218" stroke-width="26"/><circle cx="731" cy="1130" r="135" fill="#e8333f"/>`;
+$('startbild').innerHTML=`<image href="${BILD}" x="50" y="466" width="1363" height="1363" clip-path="url(#rund)"/><circle cx="731" cy="1130" r="235" fill="#ffc93c" stroke="#2a1218" stroke-width="26"/><path d="M665 1010v240l205-120z" fill="#2a1218" stroke="#2a1218" stroke-width="40" stroke-linejoin="round"/>`;
+/* ---------- Eigene Lieder: MIDI-Datei oder Zahlen aus dem Heft ---------- */
+function leseMidi(buf){const u=new Uint8Array(buf),v=new DataView(buf),S4=p=>String.fromCharCode(u[p],u[p+1],u[p+2],u[p+3]);let p=0;while(p<Math.min(u.length-14,4096)&&S4(p)!=='MThd')p++;if(S4(p)!=='MThd')throw Error('kein MIDI');
+  const kopf=v.getUint32(p+4),spuren=v.getUint16(p+10),div=v.getUint16(p+12),viertel=div&0x8000?(256-(div>>8))*(div&255)/2:div||480;p+=8+kopf;let tempo=null;const M=new Map();
+  for(let s=0;s<spuren&&p+8<=u.length;){const art=S4(p),len=v.getUint32(p+4),ende=Math.min(u.length,p+8+len);p+=8;if(art!=='MTrk'){p=ende;continue;}s++;let t=0,lauf=0,name='';const offen=new Map(),zahl=()=>{let x=0,b;do{b=u[p++];x=x*128+(b&127);}while(b&128&&p<ende);return x;};
+    while(p<ende){t+=zahl();let b=u[p];if(b<128)b=lauf;else{p++;if(b<240)lauf=b;}
+      if(b===255){const a=u[p++],n=zahl();if(a===81&&tempo==null)tempo=60e6/((u[p]<<16)+(u[p+1]<<8)+u[p+2]);if(a===3&&!name)name=new TextDecoder().decode(u.subarray(p,p+n)).replace(/[^\p{L}\p{N} .,()#-]/gu,'').trim();p+=n;continue;}
+      if(b===240||b===247){p+=zahl();continue;}
+      const c=b>>4,k=b&15,x=u[p++],y=c===12||c===13?0:u[p++];if(k===9||c!==8&&c!==9)continue;const key=k*128+x;
+      if(offen.has(key)){const n=offen.get(key);n.e=t;offen.delete(key);}
+      if(c===9&&y>0){const id=s*16+k,n={t:t/viertel,e:null,h:x};if(!M.has(id))M.set(id,{id,spur:s,kanal:k+1,noten:[]});M.get(id).noten.push(n);offen.set(key,n);}
+      for(const g of M.values())if(g.spur===s)g.name=name;}
+    for(const n of offen.values())n.e=t;p=ende;}
+  const stimmen=[...M.values()].filter(m=>m.noten.length>2);for(const m of stimmen)for(const n of m.noten)n.e=n.e/viertel;if(!stimmen.length)throw Error('keine Töne');return {tempo:tempo||120,stimmen};}
+/* Oberstimme: bei jedem Einsatz der höchste Ton; was unter einem noch klingenden höheren Ton liegt, ist Begleitung */
+function oberstimme(N){const A=N.slice().sort((a,b)=>a.t-b.t||b.h-a.h),o=[];for(const n of A){const l=o.at(-1);if(l&&n.t-l.t<.09){if(n.h>l.h)o[o.length-1]=n;continue;}if(l&&n.h<l.h-2&&l.e-n.t>.12&&A.some(m=>m!==n&&Math.abs(m.t-l.t)<.02&&m.h<l.h))continue;o.push(n);}return o;}
+const ZUNGEN=Z.map(z=>z[2]);
+/* beste Verschiebung, damit möglichst viele Töne genau auf eine Zunge fallen; der Rest rückt um Oktaven oder auf die nächste Zunge */
+function aufTrommel(N){let best=null;for(let v=-96;v<=24;v++){let p=0;for(const n of N){const x=n.h+v;if(ZUNGEN.includes(x))p++;else if(ZUNGEN.includes(x+12)||ZUNGEN.includes(x-12))p+=.45;}const e=N.at(-1).h+v;p+=(e===0?.5:e===12?.3:0)-Math.abs(v+60)*.002;if(!best||p>best.p)best={p,v};}
+  let genau=0;const T=N.map(n=>{const x=n.h+best.v;let k=ZUNGEN.indexOf(x),ok=k>=0;if(ok)genau++;else{for(const d of [-12,12,-24,24,-36,36])if(k<0)k=ZUNGEN.indexOf(x+d);if(k<0){let m=99;for(const d of [0,-12,12,-24,24])ZUNGEN.forEach((z,i)=>{const a=Math.abs(z-x-d)+Math.abs(d)*.01;if(a<m){m=a;k=i;}});}}return {i:k,ok};});return {T,genau};}
+/* in Stückchen teilen: gern nach langen Tönen, höchstens acht Töne je Zeile */
+function teile(A){const d=A.map(a=>a.d).sort((x,y)=>x-y),m=d[d.length>>1],Zl=[];let z=[];A.forEach((a,k)=>{z.push(a);const rest=A.length-k-1;if((a.d>=1.8*m&&z.length>=4||z.length>=8)&&rest!==1){Zl.push(z);z=[];}});if(z.length)Zl.push(z);if(Zl.length>1&&Zl.at(-1).length<3&&Zl.at(-2).length+Zl.at(-1).length<=9)Zl.push([...Zl.splice(-2)].flat());return Zl;}
+function ausMidi(){const m=entwurf.midi,s=m.stimmen.find(x=>String(x.id)===$('estimme').value)??m.stimmen[0],N=oberstimme(s.noten).slice(0,+$('elang').value),{T,genau}=aufTrommel(N);
+  let A=N.map((n,k)=>{const bis=N[k+1]?.t??Math.max(n.e,n.t+1);return {...T[k],d:Math.max(.25,Math.min(4,Math.round((bis-n.t)*4)/4))};}),bpm=m.tempo;const d=A.map(a=>a.d).sort((x,y)=>x-y)[A.length>>1];if(d<=.5){A=A.map(a=>({...a,d:a.d*2}));bpm*=2;}if(d>=2){A=A.map(a=>({...a,d:a.d/2}));bpm/=2;}
+  entwurf.zeilen=teile(A);entwurf.bpm=Math.max(60,Math.min(220,Math.round(bpm)));entwurf.info=genau===A.length?`${A.length} Töne, alle passen genau auf deine Trommel.`:`${A.length} Töne, ${genau} passen genau. Die ${A.length-genau} mit rosa Rand sind auf eine passende Zunge verschoben.`;}
+/* Zahlen wie im Heft: Klammern halbieren, - verlängert, 0 ist Pause */
+function ausZahlen(text){const Zl=[];let bpm=110;for(const roh of text.split(/\n+/)){const z=[];let f=1;for(const [q] of roh.matchAll(/[()]|[0-7][,'’`´.]*|-|\S/g)){if(q==='(')f/=2;else if(q===')')f=Math.min(1,f*2);else if(q==='-'||q==='–'||q==='—'){if(z.length)z.at(-1).d+=1;}else if(/^[0-7]/.test(q)){const p=q.endsWith('.')?1.5:1;if(q[0]==='0'){if(z.length)z.at(-1).d=Math.min(8,z.at(-1).d+f*p);continue;}const o=q.includes(',')?-1:/['’`´]/.test(q)?1:0,i=Z.findIndex(a=>a[0]===q[0]&&a[1]===o);if(i<0)throw Error(`„${q}“ gibt es auf deiner Trommel nicht.`);z.push({i,ok:true,d:f*p});}else if(!/[|:]/.test(q))throw Error(`„${q}“ verstehe ich nicht.`);}
+    if(z.length)Zl.push(...(z.length>9?teile(z):[z]));}
+  if(!Zl.length)throw Error('');const A=Zl.flat(),d=A.map(a=>a.d).sort((x,y)=>x-y)[A.length>>1];if(d<=.5){for(const a of A)a.d*=2;bpm*=2;}entwurf.zeilen=Zl;entwurf.bpm=bpm;entwurf.info=`${A.length} Töne in ${Zl.length} Stückchen.`;}
+let entwurf={},hoerzeit=0;
+/* Originale (MIDI oder Zahlen) liegen getrennt im Local Storage, damit sich Stimme und Länge später noch ändern lassen */
+const OK='zungentrommel-originale',originale=()=>{try{return JSON.parse(localStorage.getItem(OK)||'{}');}catch(e){return {};}};
+function merkeOriginal(id,o){try{const a=originale();if(o)a[id]=o;else delete a[id];localStorage.setItem(OK,JSON.stringify(a));return true;}catch(e){return false;}}
+const zu64=b=>{const u=new Uint8Array(b);let t='';for(let i=0;i<u.length;i+=8192)t+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(t);},von64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0)).buffer;
+const EBILD=[['note','#7a4fc4'],['sonne','#6cc3f2'],['mond','#2b3a7a'],['blume','#bfe6a8'],['rakete','#3b4a8f'],['herz','#ffd9e2'],['ente','#2f86c4'],['kuh','#5fae5a'],['fuchs','#2f8f6b'],['glocke','#8a5bb5']];
+function eigenAuf(){$('liste').close();entwurf={bild:0};$('emehr').hidden=true;$('efehler').textContent='';$('ezeilen').value='';$('ename').value='';$('ezahl').open=false;zeigMeine();$('eigen').showModal();}
+function zeigMeine(){const e=S.eigene??[];$('emeine').replaceChildren(...e.map(l=>{const d=document.createElement('div'),n=document.createElement('span'),b=document.createElement('button');d.innerHTML=mal(l.bild);n.textContent=l.name;b.textContent='Löschen';const o=originale()[l.id],w=document.createElement('button');w.textContent='Ändern';w.hidden=!o;w.onclick=()=>aendern(l,o);let sicher=false;b.onclick=()=>{if(!sicher){sicher=true;b.textContent='Wirklich?';setTimeout(()=>{sicher=false;b.textContent='Löschen';},3000);return;}S.eigene=S.eigene.filter(x=>x.id!==l.id);merkeOriginal(l.id);if(S.kann)delete S.kann[l.id];if(S.lied===l.id)S.lied=0;sichern();zeigMeine();};d.append(n,w,b);return d;}));}
+function stoppHoer(){clearTimeout(hoerzeit);hoerzeit=0;$('ehoer').textContent='Anhören';}
+function zeigEntwurf(){stoppHoer();$('emehr').hidden=false;$('emidiopt').hidden=!entwurf.midi;$('emidiopt').style.display=entwurf.midi?'':'none';$('einfo').textContent=entwurf.info;$('efehler').textContent='';
+  $('evorschau').innerHTML=entwurf.zeilen.map(z=>`<div>${z.map(a=>icon(a.i,26).replace('<svg',a.ok?'<svg':'<svg class="schief"')).join('')}</div>`).join('');
+  $('ebilder').innerHTML=EBILD.map(([b,f],k)=>`<button data-b="${k}" aria-label="${b}" aria-pressed="${k===entwurf.bild}" style="background:${f}">${mal(b)}</button>`).join('');}
+$('emidi').onclick=()=>$('emfile').click();$('ealle').onclick=()=>$('eafile').click();
+/* Melodie erraten: Name, dann hohe, eher einstimmige Stimme mit genug Tönen */
+const wert=s=>{const N=s.noten,O=oberstimme(N);return (/melod|vocal|voice|gesang|sing|lead|stimme|sopran/i.test(s.name)?25:0)+(/bass|drum|pad|chord|akkord|begleit/i.test(s.name)?-25:0)+N.reduce((a,n)=>a+n.h,0)/N.length*.6+20*O.length/N.length+Math.min(12,N.length/4);};
+function midiEntwurf(buf,name,e={}){const m=leseMidi(buf);m.stimmen.sort((a,b)=>wert(b)-wert(a));entwurf={bild:0,...e,midi:m,roh:{m:zu64(buf)}};
+  $('estimme').replaceChildren(...m.stimmen.map((s,k)=>new Option(`${s.name||'Spur '+s.spur}${k?'':' (Vorschlag)'}, ${s.noten.length} Töne`,s.id)));$('estimme').value=m.stimmen.some(x=>String(x.id)===String(e.stimme))?e.stimme:m.stimmen[0].id;$('elang').value=e.lang??64;$('ename').value=name;$('ezahl').open=false;ausMidi();}
+const saubererName=n=>n.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').slice(0,40);
+$('emfile').onchange=$('eafile').onchange=async ev=>{const F=[...ev.target.files];ev.target.value='';if(!F.length)return;$('efehler').textContent='';
+  if(F.length===1){try{midiEntwurf(await F[0].arrayBuffer(),saubererName(F[0].name));zeigEntwurf();}catch(e){$('emehr').hidden=true;$('efehler').textContent='Das ist keine lesbare MIDI-Datei. Sie sollte auf .mid enden.';}return;}
+  /* mehrere auf einmal: alle mit dem Vorschlag übernehmen, ändern geht danach */
+  let gut=0,k=(S.eigene??[]).length;const schlecht=[];for(const f of F){try{midiEntwurf(await f.arrayBuffer(),saubererName(f.name),{bild:k++%EBILD.length});sichere();gut++;}catch(e){schlecht.push(f.name);}}
+  entwurf={bild:0};$('emehr').hidden=true;zeigMeine();$('efehler').textContent=`${gut} ${gut===1?'Lied':'Lieder'} gespeichert.`+(schlecht.length?` Nicht lesbar: ${schlecht.join(', ')}`:'');};
+function aendern(l,o){const e={id:l.id,bild:Math.max(0,EBILD.findIndex(x=>x[0]===l.bild)),stimme:l.stimme,lang:l.lang};$('efehler').textContent='';try{if(o.m)midiEntwurf(von64(o.m),l.name,e);else if(o.a){entwurf={...e,midi:null,zeilen:o.a,bpm:o.bpm,roh:o,info:`${o.a.flat().length} aufgenommene Töne.`};$('ezahl').open=false;$('ename').value=l.name;}else{entwurf={...e,midi:null};$('ezahl').open=true;$('ezeilen').value=o.z;ausZahlen(o.z);entwurf.roh=o;$('ename').value=l.name;}zeigEntwurf();$('eit').scrollIntoView();}catch(x){$('efehler').textContent='Das Original lässt sich nicht mehr lesen.';}}
+$('estimme').onchange=$('elang').onchange=()=>{ausMidi();zeigEntwurf();};
+$('ezeilen').oninput=()=>{entwurf.midi=null;try{ausZahlen($('ezeilen').value);entwurf.roh={z:$('ezeilen').value};zeigEntwurf();}catch(e){$('emehr').hidden=true;$('efehler').textContent=e.message;}};
+$('ebilder').onclick=e=>{const b=e.target.closest('button')?.dataset.b;if(b==null)return;entwurf.bild=+b;zeigEntwurf();};
+$('ehoer').onclick=()=>{if(hoerzeit){stoppHoer();return;}const A=entwurf.zeilen.flat(),I=[...$('evorschau').querySelectorAll('svg')];let k=0;$('ehoer').textContent='Stopp';const s=()=>{if(k>=A.length){stoppHoer();return;}ton(A[k].i,undefined,2.4,A[k].v??1);I[k].scrollIntoView({block:'nearest'});I[k].animate([{transform:'scale(1.5)'},{transform:'none'}],{duration:300});hoerzeit=setTimeout(s,A[k++].d*60000/entwurf.bpm);};s();};
+/* speichert Lied und Original; liefert falsch, wenn der Browser nichts dauerhaft speichern konnte */
+function sichere(){const [bild,farbe]=EBILD[entwurf.bild],id=entwurf.id??'e'+Date.now()+Math.random().toString(36).slice(2,6),l={id,name:$('ename').value.trim()||'Mein Lied',bpm:entwurf.bpm,bild,farbe,zeilen:entwurf.zeilen.map(z=>z.map(a=>a.v==null?[a.i,a.d]:[a.i,a.d,a.v])),...(entwurf.midi?{stimme:$('estimme').value,lang:$('elang').value}:{})},A=S.eigene??[];
+  S.eigene=A.some(x=>x.id===id)?A.map(x=>x.id===id?l:x):[...A,l];sichern();merkeOriginal(id,entwurf.roh);try{return !!JSON.parse(localStorage.getItem('zungentrommel')).eigene?.some(x=>x.id===id);}catch(e){return false;}}
+$('esave').onclick=()=>{stoppHoer();if(!sichere()){zeigMeine();$('efehler').textContent='Dein Browser konnte das Lied nicht dauerhaft speichern. Es bleibt nur, bis du die Seite schließt.';return;}eigenZu();zeigBlatt(99,false);};
+function eigenZu(){stoppHoer();$('eigen').close();$('liste').showModal();zeigSongs();}
+$('eizu').onclick=eigenZu;
+$('kwahl').onclick=()=>{stoppVor();if(lied.auf)aufHalt();else if(!lied.fertig){lied.pause=false;lied.k=anf(lied);}zeigLied();$('liste').showModal();zeigSongs();};
+$('songs').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='kplus')eigenAuf();else waehle(b.dataset.k);};
+$('songs').onscrollend=$('songs').onscroll=()=>{const n=Math.round($('songs').scrollLeft/($('songs').clientWidth+14));if(n!==blattNr){blattNr=n;blattMarke();}};
+$('bvor').onclick=()=>zeigBlatt(blattNr-1);$('bnach').onclick=()=>zeigBlatt(blattNr+1);
+$('liste').onclick=e=>{if(e.target===$('liste'))$('liste').close();};
+$('kvor').onclick=vorspielen;
+$('ktempo').onclick=()=>{lied.langsam=!lied.langsam;$('ktempo').setAttribute('aria-pressed',lied.langsam);$('ktempo').classList.toggle('an',lied.langsam);};
+$('kneu').onclick=()=>{const q=lied;stoppVor();if(q.fertig)planen(q);q.pause=false;q.k=anf(q);zeigLied();hand(600);};
+/* Krone: ganzes Lied; ohne Krone: in Stückchen üben. Ein Tipp auf einen Punkt springt zu diesem Stückchen. */
+const modus=m=>{const q=lied;if(!q||q.auf||(S.modus??'lernen')===m)return;stoppVor();S.modus=m;sichern();planen(q);q.offen=[];q.gezeigt=null;zeigLied();sag(m==='spielen'?'Spielen: das ganze Lied':'Lernen: Stück für Stück');anfang();};
+$('mlern').onclick=()=>modus('lernen');$('mspiel').onclick=()=>modus('spielen');
+$('ksteine').onclick=e=>{const l=e.target.closest('button')?.dataset.l,q=lied;if(l==null)return;stoppVor();const p=q.plan.findIndex(x=>x.von===+l&&x.bis===+l),z=p>=0?p:q.plan.findIndex(x=>x.von===0&&x.bis>=+l);q.p=z;q.rep=0;q.pause=q.fertig=false;q.gezeigt=null;q.k=anf(q);zeigLied();anfang();};
+$('kmik').onclick=$('amik').onclick=async()=>{if(lied?.auf)aufHalt();if(strom)stopp();else{gesperrt=false;await mikro();if(!strom)$('eltern').showModal();}zeigMik();if(lied&&strom){stoppVor();lied.nachPsst=false;eichPhase('psst');}else if(lied)hand(600);};$('ezu').onclick=()=>$('eltern').close();
+$('weiser').onpointerdown=e=>{const i=e.target.dataset?.i;if(i==null||!lied)return;e.preventDefault();if(lied.skala){if(+i===lied.skala.i)skalaWeiter(performance.now()/1000+.2);return;}lied.offen=[];lied.letztT=performance.now()/1000+.5;ton(+i);if(!vorspiel){kraft(+i,1);if(lied.auf){if(lied.auf.an){leucht(+i);aufNote(+i,performance.now()/1000,1);}}else getroffen(+i);}};
+addEventListener('hashchange',()=>seite(location.hash.slice(1)));
+addEventListener('resize',()=>{if(lied)zeigLied();});
+rechne();start();trommel();balken(null);addEventListener('resize',()=>{if(!strom)balken(null);});seite(location.hash.slice(1));
 }</script></body></html>
